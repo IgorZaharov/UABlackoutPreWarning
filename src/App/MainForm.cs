@@ -107,7 +107,11 @@ namespace UABlackoutPreWarning
             lblLegendOn = Ui.Inline(S.LegendOn, Ui.Caption, Theme.RoleSub);
             swatchEmergency.Tag = Theme.RoleStripEmergency;
             lblLegendEmergency = Ui.Inline(S.LegendEmergency, Ui.Caption, Theme.RoleSub);
+            // Shown (and placed) by ShowDay only when the day has emergencies or repair works.
+            swatchEmergency.Visible = false;
+            lblLegendEmergency.Visible = false;
             lblEmergency = Ui.Label("", Ui.Body, Theme.RoleWarn);
+            lblEmergency.Visible = false;
             strip.Font = Ui.Caption;
             strip.SetLegend(S.LegendOff, S.LegendOn, S.StripEmergencyTip, S.StripRepairTip);
             statusCard.Controls.AddRange(new Control[]
