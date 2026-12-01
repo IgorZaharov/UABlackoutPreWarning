@@ -17,7 +17,9 @@ namespace UABlackoutPreWarning
     /// </summary>
     internal sealed class SettingsForm : Form, IGlassWindow
     {
-        private const int Width96 = 560;
+        /// <summary>Two columns (addresses on the left, the other sections on the right), so the window fits a laptop screen.</summary>
+        private const int Width96 = 960;
+        private Label rightColumnStart;     // the first section of the right column ("Графік")
         private static readonly string[] LanguageValues =
             { AppSettings.LanguageAuto, AppSettings.LanguageUkrainian, AppSettings.LanguageEnglish };
 
@@ -105,7 +107,7 @@ namespace UABlackoutPreWarning
             Controls.Add(addCard);
 
             // Schedule.
-            Section(S.SectionSchedule);
+            rightColumnStart = Section(S.SectionSchedule);
             lblUrlTitle = Ui.Label(S.LabelUrl, Ui.Body, null);
             txtUrl.AccessibleName = S.LabelUrl;
             urlField = new FieldHost(txtUrl, Ui.S(100));
@@ -171,11 +173,12 @@ namespace UABlackoutPreWarning
             ResumeLayout(false);
         }
 
-        private void Section(string title)
+        private Label Section(string title)
         {
             var l = Ui.Label(title, Ui.BodyStrong, null);
             Controls.Add(l);
             blocks.Add(l);
+            return l;
         }
 
         private Row AddRow(string title, string hint, Control control, LinkLabel link)
@@ -223,12 +226,23 @@ namespace UABlackoutPreWarning
         private void Arrange()
         {
             SuspendLayout();
-            int margin = Ui.S(16), width = Ui.S(Width96) - 2 * margin, pad = Ui.S(16), inner = width - 2 * pad;
+            int outer = Ui.S(16), gap = Ui.S(16), pad = Ui.S(16);
+            int full = Ui.S(Width96) - 2 * outer;
+            int width = (full - gap) / 2, inner = width - 2 * pad;
+            int margin = outer;                                       // left edge of the current column
             int scroll = AutoScroll ? AutoScrollPosition.Y : 0;      // controls sit in scrolled client coordinates
-            int y = Ui.S(4) + scroll;
+            int top0 = Ui.S(4) + scroll;
+            int y = top0, leftBottom = top0;
             object previous = null;
             foreach (var block in blocks)
             {
+                if (block == rightColumnStart)
+                {
+                    leftBottom = y;
+                    margin = outer + width + gap;
+                    y = top0;
+                    previous = null;
+                }
                 var title = block as Label;
                 if (title != null)
                 {
@@ -268,9 +282,10 @@ namespace UABlackoutPreWarning
                 previous = block;
             }
 
-            // Footer.
-            int top = y + Ui.S(16);
-            btnSave.Location = new Point(margin + width - btnSave.Width, top);
+            // Footer, across both columns.
+            margin = outer;
+            int top = Math.Max(y, leftBottom) + Ui.S(16);
+            btnSave.Location = new Point(outer + full - btnSave.Width, top);
             btnCheck.Location = new Point(btnSave.Left - Ui.S(8) - btnCheck.Width, top);
             lnkAbout.Location = new Point(margin + Ui.S(2), top + (btnSave.Height - lnkAbout.Height) / 2);
             int savedLeft = lnkAbout.Right + Ui.S(16);
