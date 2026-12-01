@@ -1,7 +1,7 @@
 # CLAUDE.md - UABlackoutPreWarning
 
 Handoff and working notes for Claude (Claude Code or claude.ai). Read this first, then `docs/DESIGN.md`.
-Owner: Igor Zakharov (GitHub `IgorZaharov`). Last updated 2026-12-01, latest release **v1.4.0** (v1.5.0 is a pre-release; `main` is at 1.6.0, not released).
+Owner: Igor Zakharov (GitHub `IgorZaharov`). Last updated 2026-12-01, latest release **v1.6.0** (2026-12-01; v1.5.0 is a pre-release).
 
 ## 1. Goal
 
@@ -166,7 +166,7 @@ UI layout rule since 1.4.0: windows use `AutoScaleMode.None` and place every con
 | 1.3.4 | Main window reopens where it was last closed (`MainWindowPosition`, centred if off-screen) |
 | 1.3.5 | Accessibility fixes from a UI review: Queue/minute fields named for screen readers; invalid URL error shown as text under the field (was an ErrorProvider icon); dark day-strip red `#F25F55` (3.5:1 against grey) |
 | 1.4.0 | Issue #1 Windows 11 redesign (approved mockup) + UI language switch, queue help dialog, main-window links (Графіки, Facebook), Donations from donations.json with favicons, Сьогодні / Завтра tabs and "--:--" when no next blackout is known (`Core/NextBlackout.cs`). Checked with `shots.cmd ... windows` on Igor's PC (uk-UA and en-US, both themes, 100 %); not yet at 125 %/150 % or on Windows 10 |
-| 1.6.0 (main, not released) | Port from the Android app: up to 5 addresses (address via the ztoe search form, or a queue only) shown as tabs; address lists cached in LocalAppData; queue re-checked every 6 h (a failure keeps the saved address); PowerOn emergencies and possible planned works per address with the amber striped lower half on the strip; separate "Планові" / "Аварійні" switches per address; emergency notifications (start, new estimate, end). Checked with `shots.cmd uk-UA … windows` on Igor's PC at 100 % (settings backed up and restored) |
+| 1.6.0 | Port from the Android app: up to 5 addresses (address via the ztoe search form, or a queue only) shown as tabs; address lists cached in LocalAppData; queue re-checked every 6 h (a failure keeps the saved address); PowerOn emergencies and possible planned works per address with the amber striped lower half on the strip; separate "Планові" / "Аварійні" switches per address; emergency notifications (start, new estimate, end). Checked with `shots.cmd uk-UA … windows` on Igor's PC at 100 % (settings backed up and restored) |
 | 1.5.0 | "Premium" polish from the updated mockup: Mica-like backdrop drawn from the wallpaper (system Mica needs per-pixel alpha, which WinForms cannot paint; works on 21H2 and Win10), 8 px cards with a shadow edge, 150 ms hover/press and switch animations, bulb badge and progress line in the status card, rounded strip blocks and a hover tooltip; tray/taskbar/window icon = lit bulb, crossed-out during an outage. `shots.cmd` captures show solid backgrounds (Windows does not give Shots.exe the foreground, and the backdrop shows only on the active window); Mica checked with a probe on Igor's PC |
 
 ## 7. Open items
@@ -185,7 +185,7 @@ UI layout rule since 1.4.0: windows use `AutoScaleMode.None` and place every con
 
 ## 8. Next steps
 
-0. 1.6.0 (addresses and emergencies) is on `main`, not released. Igor tries it: add his address, check the tabs,
+0. 1.6.0 (addresses and emergencies) is released (tag on 8607d99, exe attached, "latest" link checked). Igor tries it: add his address, check the tabs,
    the emergency stripe and notifications, 125 % scaling. The README screenshots were taken locally with the
    test address проспект Миру 23-А (the CI screenshots workflow starts with no address).
 
