@@ -6,7 +6,10 @@
 
 ### [Завантажити останню версію (UABlackoutPreWarning.exe)](https://github.com/IgorZaharov/UABlackoutPreWarning/releases/latest/download/UABlackoutPreWarning.exe)
 
+[![VirusTotal](https://img.shields.io/badge/VirusTotal-%D0%BF%D0%B5%D1%80%D0%B5%D0%B2%D1%96%D1%80%D0%BA%D0%B0-lightgrey?style=for-the-badge&logo=virustotal&logoColor=white)](https://www.virustotal.com/) <!-- virustotal -->
+
 Як завантажити і запустити - у розділі [Завантаження і запуск](#завантаження-і-запуск).
+Значок **VirusTotal** веде до перевірки саме цього файлу антивірусами на virustotal.com (кожен випуск перевіряється автоматично).
 Про проблеми можна повідомити [тут](https://github.com/IgorZaharov/UABlackoutPreWarning/issues).
 
 Невелика програма для Windows, яка живе в системному треї, стежить за графіком погодинних відключень

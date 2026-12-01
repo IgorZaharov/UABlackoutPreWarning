@@ -130,6 +130,14 @@ UI layout rule since 1.4.0: windows use `AutoScaleMode.None` and place every con
 - After Igor says "done": check that the tag points to the intended commit, both CI runs are green, the exe is
   attached, and the README "latest" link serves an exe with the new `FileVersion`.
 - CI has a concurrency group per tag (publishing fires a tag-push run and a release run; they used to race).
+  The first run attaches the exe and the second keeps it (csc output is not byte-identical, and the attached exe
+  must be the scanned one).
+- VirusTotal (as in SysStateTracer, since 2026-12-01): the first release run downloads the attached exe, scans it
+  (`.github/scripts/virustotal.ps1`, secret `VIRUSTOTAL_API_KEY`, up to 30 min), appends
+  "VirusTotal: **X/Y Detected** (report)" to the release notes and, for the latest full release, the bot commits
+  the badge on the README line ending in `<!-- virustotal -->`. Without the key or on a timeout the release is
+  published without a result (warning in the run). **Actions -> virustotal -> Run workflow** (version) scans a
+  published release again. After a release, also check that the notes have the VirusTotal line.
 
 ## 5. Conventions agreed with Igor
 

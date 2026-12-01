@@ -13,7 +13,7 @@ permissions:
   contents: write
 
 # Publishing a release fires two runs for the same tag (tag push + release published). Run them one
-# after the other so they do not replace the exe at the same moment; the second just re-uploads it.
+# after the other; the first attaches the exe and scans it, the second finds it attached and stops.
 concurrency:
   group: build-${{ github.event.release.tag_name || github.ref_name }}
   cancel-in-progress: false
@@ -36,6 +36,7 @@ jobs:
           if-no-files-found: error
 
       - name: Attach the exe to the release (tag v* or release published on GitHub)
+        id: attach
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'release'
         shell: pwsh
         env:
@@ -43,11 +44,84 @@ jobs:
         run: |
           # README links to releases/latest/download/UABlackoutPreWarning.exe - keep this file name.
           # The exe is attached as it is, not zipped (a zip of v1.5.0 was flagged by Chrome).
+          # It is attached once: csc output differs from build to build, and the file people download must be
+          # the one scanned on VirusTotal, so the second run of a release leaves the attached exe alone.
           $PSNativeCommandUseErrorActionPreference = $false
           $tag = if ('${{ github.event_name }}' -eq 'release') { '${{ github.event.release.tag_name }}' } else { '${{ github.ref_name }}' }
+          "tag=$tag" >> $env:GITHUB_OUTPUT
           gh release view $tag *> $null
           if ($LASTEXITCODE -ne 0) {
             gh release create $tag out/UABlackoutPreWarning.exe --title $tag --generate-notes
-          } else {
-            gh release upload $tag out/UABlackoutPreWarning.exe --clobber
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+            "attached=true" >> $env:GITHUB_OUTPUT
+            exit 0
           }
+          $assets = (gh release view $tag --json assets | ConvertFrom-Json).assets.name
+          if ($assets -contains 'UABlackoutPreWarning.exe') {
+            Write-Host "The release already has UABlackoutPreWarning.exe; kept as it is."
+            "attached=false" >> $env:GITHUB_OUTPUT
+            exit 0
+          }
+          gh release upload $tag out/UABlackoutPreWarning.exe
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          "attached=true" >> $env:GITHUB_OUTPUT
+
+      - name: Download the attached exe
+        if: steps.attach.outputs.attached == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download '${{ steps.attach.outputs.tag }}' --pattern UABlackoutPreWarning.exe --dir dist
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      # Needs the secret VIRUSTOTAL_API_KEY; without it, or if VirusTotal does not answer in time, the release
+      # stays without a result and the run shows a warning (Actions -> virustotal scans a release again).
+      - name: VirusTotal scan
+        id: virustotal
+        if: steps.attach.outputs.attached == 'true'
+        shell: pwsh
+        env:
+          VIRUSTOTAL_API_KEY: ${{ secrets.VIRUSTOTAL_API_KEY }}
+        run: .github/scripts/virustotal.ps1 -File dist/UABlackoutPreWarning.exe
+
+      - name: VirusTotal result in the release notes
+        if: steps.virustotal.outputs.scanned == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = '${{ steps.attach.outputs.tag }}'
+          $notes = (gh release view $tag --json body | ConvertFrom-Json).body
+          $line = "VirusTotal: **${{ steps.virustotal.outputs.detected }}/${{ steps.virustotal.outputs.total }} Detected** ([report](${{ steps.virustotal.outputs.url }}))"
+          $notes = ("$notes" -replace '(?m)^VirusTotal: .*$', '').TrimEnd() + "`n`n$line"
+          Set-Content notes.md $notes -Encoding utf8
+          gh release edit $tag --notes-file notes.md
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      # Only for the latest full release: the README's download link always leads to it.
+      - name: VirusTotal result in README.md
+        if: steps.virustotal.outputs.scanned == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = '${{ steps.attach.outputs.tag }}'
+          $latest = (gh release list --exclude-pre-releases --limit 1 --json tagName | ConvertFrom-Json)[0].tagName
+          if ($latest -ne $tag) { Write-Host "$tag is not the latest full release; README unchanged."; exit 0 }
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898283+github-actions[bot]@users.noreply.github.com'
+          $message = "README: VirusTotal ${{ steps.virustotal.outputs.detected }}/${{ steps.virustotal.outputs.total }} for $tag"
+          for ($attempt = 1; $attempt -le 3; $attempt++) {
+            git fetch --quiet origin main
+            git checkout --quiet -B main origin/main
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+            .github/scripts/virustotal.ps1 -Readme README.md -Detected ${{ steps.virustotal.outputs.detected }} -Total ${{ steps.virustotal.outputs.total }} -Url '${{ steps.virustotal.outputs.url }}'
+            git diff --quiet -- README.md
+            if ($LASTEXITCODE -eq 0) { exit 0 }
+            git commit --quiet -m $message -- README.md
+            git push --quiet origin main
+            if ($LASTEXITCODE -eq 0) { Write-Host "::notice title=README::$message"; exit 0 }
+            Write-Host 'main moved meanwhile; trying again.'
+          }
+          Write-Host '::warning title=README::Could not push the VirusTotal badge to main.'
