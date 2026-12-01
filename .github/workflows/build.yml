@@ -116,6 +116,7 @@ jobs:
             git fetch --quiet origin main
             git checkout --quiet -B main origin/main
             if ($LASTEXITCODE -ne 0) { exit 1 }
+            if (-not (Select-String -Path README.md -SimpleMatch '<!-- virustotal -->' -Quiet)) { Write-Host 'The README badge is hidden; README unchanged.'; exit 0 }
             .github/scripts/virustotal.ps1 -Readme README.md -Detected ${{ steps.virustotal.outputs.detected }} -Total ${{ steps.virustotal.outputs.total }} -Url '${{ steps.virustotal.outputs.url }}'
             git diff --quiet -- README.md
             if ($LASTEXITCODE -eq 0) { exit 0 }

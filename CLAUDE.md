@@ -137,7 +137,9 @@ UI layout rule since 1.4.0: windows use `AutoScaleMode.None` and place every con
   "VirusTotal: **X/Y Detected** (report)" to the release notes and, for the latest full release, the bot commits
   the badge on the README line ending in `<!-- virustotal -->`. Without the key or on a timeout the release is
   published without a result (warning in the run). **Actions -> virustotal -> Run workflow** (version) scans a
-  published release again. After a release, also check that the notes have the VirusTotal line.
+  published release again. After a release, also check that the notes have the VirusTotal line. The README badge is hidden for now (Igor, 2026-12-01, after SecureAge flagged 1.6.0):
+  it sits inside an HTML comment without the marker, and the workflows skip the README while the marker is missing.
+  To show it again, put the badge line back with ` <!-- virustotal -->` at its end.
 
 ## 5. Conventions agreed with Igor
 
