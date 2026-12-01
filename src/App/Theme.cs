@@ -19,11 +19,11 @@ namespace UABlackoutPreWarning
     {
         public bool Dark, HighContrast;
         public Color Window, Card, CardStroke, Text, Sub, Warn, Accent, OnAccent;
-        public Color Control, ControlStroke, FieldBottom, StripOn, StripOff, StripUnknown;
+        public Color Control, ControlStroke, FieldBottom, StripOn, StripOff, StripUnknown, StripEmergency;
 
         /// <summary>Tag a Label (text colour) or Panel (fill) with one of these roles.</summary>
         public const string RoleSub = "sub", RoleWarn = "warn", RoleStripOff = "strip-off", RoleStripOn = "strip-on",
-                            RoleSurface = "surface", RoleDivider = "divider";
+                            RoleSurface = "surface", RoleDivider = "divider", RoleStripEmergency = "strip-emergency";
 
         public static readonly Theme LightTheme = CreateLight();
         public static readonly Theme DarkTheme = CreateDark();
@@ -58,6 +58,7 @@ namespace UABlackoutPreWarning
             t.StripOn = SystemColors.Window;
             t.StripOff = SystemColors.Highlight;
             t.StripUnknown = SystemColors.Window;
+            t.StripEmergency = SystemColors.HotTrack;
             return t;
         }
 
@@ -79,6 +80,7 @@ namespace UABlackoutPreWarning
             t.StripOn = Rgb(0xE3E3E3);
             t.StripOff = Rgb(0xC42B1C);         // 4.4:1 against StripOn
             t.StripUnknown = Rgb(0xECECEC);
+            t.StripEmergency = Rgb(0xF0A30A);     // amber: emergency and possible planned works (lower half)
             return t;
         }
 
@@ -100,6 +102,7 @@ namespace UABlackoutPreWarning
             t.StripOn = Rgb(0x3A3A3A);
             t.StripOff = Rgb(0xF25F55);         // 3.5:1 against StripOn
             t.StripUnknown = Rgb(0x333333);
+            t.StripEmergency = Rgb(0xFFB020);
             return t;
         }
 
@@ -170,6 +173,7 @@ namespace UABlackoutPreWarning
             }
             else if (role == RoleStripOff) c.BackColor = StripOff;
             else if (role == RoleStripOn) c.BackColor = StripOn;
+            else if (role == RoleStripEmergency) c.BackColor = StripEmergency;
             else if (role == RoleSurface) c.BackColor = Card;
             else if (role == RoleDivider) c.BackColor = CardStroke;
             else
@@ -301,7 +305,7 @@ namespace UABlackoutPreWarning
         public static readonly Font Icons = PickIcons(12F);
 
         public const string GlyphSettings = "", GlyphHelp = "", GlyphMoon = "", GlyphSun = "", GlyphInfo = "",
-                            GlyphCalendar = "", GlyphOpen = "", GlyphChevron = "", GlyphCheck = "";
+                            GlyphCalendar = "", GlyphOpen = "", GlyphChevron = "", GlyphCheck = "", GlyphEdit = "\uE70F", GlyphUp = "\uE74A", GlyphDelete = "\uE74D";
 
         public static int S(int value)
         {
@@ -589,7 +593,15 @@ namespace UABlackoutPreWarning
 
             Color rest, fill, text, stroke;
             bool fillRest;
-            if (Kind == ButtonKind.Accent)
+            if (!Enabled)
+            {
+                // Disabled (Windows 11): no accent, the text in the secondary colour.
+                fill = Theme.Blend(theme.Control, back, 0.5);
+                text = theme.Sub;
+                stroke = theme.ControlStroke;
+                fillRest = Kind != ButtonKind.Subtle || theme.HighContrast;
+            }
+            else if (Kind == ButtonKind.Accent)
             {
                 rest = theme.Accent;
                 fill = Theme.Blend(Theme.Blend(rest, back, 0.1 * h), back, 0.1 * p);

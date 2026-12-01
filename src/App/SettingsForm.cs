@@ -29,8 +29,25 @@ namespace UABlackoutPreWarning
         private readonly FieldHost urlField;
         private readonly Label lblUrlTitle, lblUrlError;
         private readonly Card urlCard = new Card();
-        private readonly FluentCombo cmbQueue = new FluentCombo(Ui.S(96));
         private readonly LinkLabel lnkQueueHelp;
+        private readonly ToolTip tips = new ToolTip();
+
+        // Addresses: a working copy, applied with Save; one card per address plus the "Add" card.
+        private AddressBook book = new AddressBook();
+        private List<string> knownQueues = new List<string>(AppSettings.DefaultQueues);
+        private readonly object addressesMarker = new object();
+        private readonly List<AddressCard> addressCards = new List<AddressCard>();
+        private readonly Card addCard = new Card();
+        private readonly Label lblAddTitle, lblAddHint;
+        private readonly FluentButton btnAdd = new FluentButton(ButtonKind.Standard);
+
+        private sealed class AddressCard
+        {
+            public Card Card;
+            public Label Title, Hint, PlannedLabel, EmergencyLabel;
+            public ToggleSwitch Planned, Emergency;
+            public FluentButton Edit, Up, Delete;
+        }
         private readonly NumericUpDown numLead = new NumericUpDown();
         private readonly NumericUpDown numRefresh = new NumericUpDown();
         private readonly FluentButton btnTest = new FluentButton(ButtonKind.Standard);
@@ -74,6 +91,19 @@ namespace UABlackoutPreWarning
             StartPosition = FormStartPosition.Manual;
             KeyPreview = true;
 
+            // Addresses.
+            Section(S.SectionAddresses);
+            blocks.Add(addressesMarker);
+            lblAddTitle = Ui.Label(S.AddAddressTitle, Ui.Body, null);
+            lblAddHint = Ui.Label(S.AddAddressHint, Ui.Caption, Theme.RoleSub);
+            lnkQueueHelp = Ui.Link(S.QueueHelpLink, Ui.Caption, null);
+            lnkQueueHelp.LinkClicked += delegate { ShowQueueHelp(); };
+            btnAdd.Text = S.ButtonAdd;
+            btnAdd.FitWidth(96);
+            btnAdd.Click += delegate { AddAddress(); };
+            addCard.Controls.AddRange(new Control[] { lblAddTitle, lblAddHint, lnkQueueHelp, btnAdd });
+            Controls.Add(addCard);
+
             // Schedule.
             Section(S.SectionSchedule);
             lblUrlTitle = Ui.Label(S.LabelUrl, Ui.Body, null);
@@ -85,10 +115,6 @@ namespace UABlackoutPreWarning
             Controls.Add(urlCard);
             blocks.Add(urlCard);
 
-            cmbQueue.AccessibleName = S.LabelQueue;
-            lnkQueueHelp = Ui.Link(S.QueueHelpLink, Ui.Caption, null);
-            lnkQueueHelp.LinkClicked += delegate { ShowQueueHelp(); };
-            AddRow(S.LabelQueue, S.QueueHint, cmbQueue, lnkQueueHelp);
 
             // Notifications.
             Section(S.SectionNotifications);
@@ -198,7 +224,8 @@ namespace UABlackoutPreWarning
         {
             SuspendLayout();
             int margin = Ui.S(16), width = Ui.S(Width96) - 2 * margin, pad = Ui.S(16), inner = width - 2 * pad;
-            int y = Ui.S(4);
+            int scroll = AutoScroll ? AutoScrollPosition.Y : 0;      // controls sit in scrolled client coordinates
+            int y = Ui.S(4) + scroll;
             object previous = null;
             foreach (var block in blocks)
             {
@@ -206,6 +233,10 @@ namespace UABlackoutPreWarning
                 if (title != null)
                 {
                     y = Ui.Fit(title, margin + Ui.S(2), y + (previous == null ? Ui.S(4) : Ui.S(16)), width - Ui.S(4)) + Ui.S(6);
+                }
+                else if (block == addressesMarker)
+                {
+                    y = ArrangeAddresses(margin, y, width, pad, inner);
                 }
                 else if (block == urlCard)
                 {
@@ -244,8 +275,201 @@ namespace UABlackoutPreWarning
             lnkAbout.Location = new Point(margin + Ui.S(2), top + (btnSave.Height - lnkAbout.Height) / 2);
             int savedLeft = lnkAbout.Right + Ui.S(16);
             lblSaved.SetBounds(savedLeft, top, Math.Max(0, btnCheck.Left - Ui.S(12) - savedLeft), btnSave.Height);
-            ClientSize = new Size(Ui.S(Width96), btnSave.Bottom + margin);
+            FitToScreen(btnSave.Bottom - scroll + margin);
             ResumeLayout(false);
+        }
+
+        /// <summary>
+        /// The window is as tall as its content, but never taller than the screen's working area (five address cards
+        /// at 125 % would push Save off a 1080p screen): then it scrolls, and it is moved up to stay on the screen.
+        /// </summary>
+        private void FitToScreen(int contentHeight)
+        {
+            var area = Screen.FromControl(this).WorkingArea;
+            int frame = Height - ClientSize.Height;
+            int max = area.Height - frame;
+            if (contentHeight <= max)
+            {
+                AutoScroll = false;
+                ClientSize = new Size(Ui.S(Width96), contentHeight);
+            }
+            else
+            {
+                AutoScroll = true;
+                AutoScrollMinSize = new Size(0, contentHeight);
+                ClientSize = new Size(Ui.S(Width96) + SystemInformation.VerticalScrollBarWidth, max);
+            }
+            if (Bottom > area.Bottom) Top = Math.Max(area.Top, area.Bottom - Height);
+        }
+
+        // ---- addresses ------------------------------------------------------------
+
+        /// <summary>Places the address cards and the Add card from <paramref name="y"/>; returns the next free y.</summary>
+        private int ArrangeAddresses(int margin, int y, int width, int pad, int inner)
+        {
+            foreach (var c in addressCards)
+            {
+                int buttons = c.Edit.Width + c.Up.Width + c.Delete.Width + Ui.S(8);
+                int textWidth = inner - buttons - Ui.S(8);
+                int cy = Ui.Fit(c.Title, pad, Ui.S(12), textWidth);
+                cy = Ui.Fit(c.Hint, pad, cy + Ui.S(2), textWidth);
+                c.Delete.Location = new Point(pad + inner - c.Delete.Width + Ui.S(6), Ui.S(8));
+                c.Up.Location = new Point(c.Delete.Left - Ui.S(4) - c.Up.Width, Ui.S(8));
+                c.Edit.Location = new Point(c.Up.Left - Ui.S(4) - c.Edit.Width, Ui.S(8));
+                cy = Math.Max(cy, c.Edit.Bottom) + Ui.S(6);
+                c.PlannedLabel.Location = new Point(pad, cy + (c.Planned.Height - c.PlannedLabel.Height) / 2);
+                c.Planned.Location = new Point(c.PlannedLabel.Right + Ui.S(4), cy);
+                c.EmergencyLabel.Location = new Point(c.Planned.Right + Ui.S(24), c.PlannedLabel.Top);
+                c.Emergency.Location = new Point(c.EmergencyLabel.Right + Ui.S(4), cy);
+                c.Card.SetBounds(margin, y, width, c.Planned.Bottom + Ui.S(10));
+                y = c.Card.Bottom + Ui.S(4);
+            }
+            int textW = inner - btnAdd.Width - Ui.S(16);
+            int th = Ui.TextHeight(lblAddTitle.Text, lblAddTitle.Font, textW) + Ui.TextHeight(lblAddHint.Text, lblAddHint.Font, textW) +
+                     Ui.S(2) + lnkQueueHelp.Height;
+            int height = Math.Max(Ui.S(60), th + Ui.S(24));
+            int ty = Ui.Fit(lblAddTitle, pad, (height - th) / 2, textW);
+            ty = Ui.Fit(lblAddHint, pad, ty, textW);
+            lnkQueueHelp.Location = new Point(pad, ty + Ui.S(2));
+            btnAdd.Location = new Point(pad + inner - btnAdd.Width, (height - btnAdd.Height) / 2);
+            addCard.SetBounds(margin, y, width, height);
+            return addCard.Bottom + Ui.S(4);
+        }
+
+        /// <summary>Rebuilds the address cards from the working copy.</summary>
+        private void ShowAddresses()
+        {
+            SuspendLayout();
+            tips.RemoveAll();
+            foreach (var c in addressCards)
+            {
+                Controls.Remove(c.Card);
+                c.Card.Dispose();
+            }
+            addressCards.Clear();
+            for (int i = 0; i < book.Count; i++)
+            {
+                var a = book.Items[i];
+                var c = new AddressCard();
+                c.Card = new Card();
+                c.Title = Ui.Label(a.DisplayLabel(S), Ui.BodyStrong, null);
+                c.Hint = Ui.Label(Describe(a), Ui.Caption, Theme.RoleSub);
+                c.PlannedLabel = Ui.Inline(S.SwitchPlanned, Ui.Body, null);
+                c.EmergencyLabel = Ui.Inline(S.SwitchEmergency, Ui.Body, a.HasAddress ? null : Theme.RoleSub);
+                c.Planned = new ToggleSwitch();
+                c.Planned.Text = a.DisplayLabel(S) + ": " + S.SwitchPlanned;
+                c.Planned.FitWidth();
+                c.Planned.Checked = a.Planned;
+                c.Emergency = new ToggleSwitch();
+                c.Emergency.Text = a.DisplayLabel(S) + ": " + S.SwitchEmergency;
+                c.Emergency.FitWidth();
+                c.Emergency.Checked = a.HasAddress && a.Emergency;
+                c.Emergency.Enabled = a.HasAddress;
+                if (!a.HasAddress)
+                {
+                    tips.SetToolTip(c.Emergency, S.EmergencyNeedsAddress);
+                    tips.SetToolTip(c.EmergencyLabel, S.EmergencyNeedsAddress);
+                    c.Emergency.AccessibleDescription = S.EmergencyNeedsAddress;
+                }
+                c.Edit = FluentButton.Icon(Ui.GlyphEdit, "✎", a.DisplayLabel(S) + ": " + S.ButtonEdit);
+                c.Up = FluentButton.Icon(Ui.GlyphUp, "↑", a.DisplayLabel(S) + ": " + S.ButtonUp);
+                c.Delete = FluentButton.Icon(Ui.GlyphDelete, "✕", a.DisplayLabel(S) + ": " + S.ButtonDelete);
+                tips.SetToolTip(c.Edit, S.ButtonEdit);
+                tips.SetToolTip(c.Up, S.ButtonUp);
+                tips.SetToolTip(c.Delete, S.ButtonDelete);
+                c.Up.Enabled = i > 0;
+                var id = a.Id;
+                c.Planned.CheckedChanged += delegate(object sender, EventArgs e)
+                {
+                    var item = book.Find(id);
+                    if (item != null) item.Planned = ((ToggleSwitch)sender).Checked;
+                    NotSaved();
+                };
+                c.Emergency.CheckedChanged += delegate(object sender, EventArgs e)
+                {
+                    var item = book.Find(id);
+                    if (item != null && item.HasAddress) item.Emergency = ((ToggleSwitch)sender).Checked;
+                    NotSaved();
+                };
+                c.PlannedLabel.Click += delegate { c.Planned.Checked = !c.Planned.Checked; };
+                c.EmergencyLabel.Click += delegate { if (c.Emergency.Enabled) c.Emergency.Checked = !c.Emergency.Checked; };
+                c.Edit.Click += delegate { EditAddress(id); };
+                c.Up.Click += delegate { MoveUp(id); };
+                c.Delete.Click += delegate { DeleteAddress(id); };
+                c.Card.Controls.AddRange(new Control[] { c.Title, c.Hint, c.Edit, c.Up, c.Delete, c.PlannedLabel, c.Planned, c.EmergencyLabel, c.Emergency });
+                Controls.Add(c.Card);
+                addressCards.Add(c);
+                T.Apply(c.Card);
+            }
+            btnAdd.Enabled = book.Count < AddressBook.MaxItems;
+            ResumeLayout(false);
+            Arrange();
+        }
+
+        /// <summary>"м. Житомир, вул. Київська, 77 · черга 5.2", or "Лише черга 5.2".</summary>
+        private string Describe(SavedAddress a)
+        {
+            if (!a.HasAddress) return string.Format(S.QueueOnly, a.Queue);
+            var queue = a.Queue != null ? string.Format(S.QueueLower, a.Queue) : (a.StatusText ?? S.NoQueueBadge);
+            return a.AddressLine(S) + " · " + queue;
+        }
+
+        /// <summary>Opens the address picker for a new address (also on the first start).</summary>
+        public void AddAddress()
+        {
+            if (book.Count >= AddressBook.MaxItems) return;
+            var picked = Pick(null);
+            if (picked == null || !book.Add(picked)) return;
+            ShowAddresses();
+            NotSaved();
+        }
+
+        private void EditAddress(string id)
+        {
+            var a = book.Find(id);
+            if (a == null) return;
+            var picked = Pick(a);
+            if (picked == null || !book.Replace(picked)) return;
+            ShowAddresses();
+            NotSaved();
+        }
+
+        private SavedAddress Pick(SavedAddress existing)
+        {
+            using (var dialog = new AddressForm(S, T, existing, knownQueues, delegate(SavedAddress candidate)
+            {
+                return book.FindDuplicate(candidate, existing != null ? existing.Id : null) != null;
+            }))
+            {
+                return dialog.ShowDialog(this) == DialogResult.OK ? dialog.Result : null;
+            }
+        }
+
+        private void MoveUp(string id)
+        {
+            int i = book.IndexOf(id);
+            if (i <= 0) return;
+            book.Move(id, i - 1);
+            ShowAddresses();
+            NotSaved();
+            var card = addressCards[i - 1];
+            (card.Up.Enabled ? card.Up : card.Edit).Focus();
+        }
+
+        private void DeleteAddress(string id)
+        {
+            int i = book.IndexOf(id);
+            if (!book.Remove(id)) return;
+            ShowAddresses();
+            NotSaved();
+            if (addressCards.Count > 0) addressCards[Math.Min(i, addressCards.Count - 1)].Edit.Focus();
+            else btnAdd.Focus();
+        }
+
+        private void NotSaved()
+        {
+            savedTimer.Stop();
+            ShowSavedText(S.NotSavedYet);
         }
 
         // ---- theme -------------------------------------------------------------
@@ -312,7 +536,9 @@ namespace UABlackoutPreWarning
         {
             txtUrl.Text = s.ScheduleUrl;
             SetUrlError(null);
-            SetQueueItems(s.KnownQueueList(), s.Queue);
+            knownQueues = s.KnownQueueList();
+            book = s.Addresses != null ? s.Addresses.Clone() : new AddressBook();
+            ShowAddresses();
             numLead.Value = Clamp(s.LeadMinutes, numLead);
             numRefresh.Value = Clamp(s.RefreshMinutes, numRefresh);
             cmbLanguage.SelectedIndex = Math.Max(0, Array.IndexOf(LanguageValues, s.Language));
@@ -320,21 +546,10 @@ namespace UABlackoutPreWarning
             lblSaved.Text = "";
         }
 
-        /// <summary>New row labels arrived from the site; keeps the user's current choice.</summary>
+        /// <summary>New row labels arrived from the site (for the "queue only" choice of the address picker).</summary>
         public void UpdateQueueList(List<string> queues, string savedQueue)
         {
-            var current = cmbQueue.SelectedItem as string;
-            SetQueueItems(queues, string.IsNullOrEmpty(current) ? savedQueue : current);
-        }
-
-        private void SetQueueItems(List<string> queues, string selected)
-        {
-            cmbQueue.BeginUpdate();
-            cmbQueue.Items.Clear();
-            foreach (var q in queues) cmbQueue.Items.Add(q);
-            if (!string.IsNullOrEmpty(selected) && !cmbQueue.Items.Contains(selected)) cmbQueue.Items.Add(selected);
-            cmbQueue.SelectedItem = selected;
-            cmbQueue.EndUpdate();
+            knownQueues = new List<string>(queues);
         }
 
         private void RestoreDefaults()
@@ -342,8 +557,6 @@ namespace UABlackoutPreWarning
             var d = new AppSettings();
             txtUrl.Text = d.ScheduleUrl;
             SetUrlError(null);
-            if (!cmbQueue.Items.Contains(d.Queue)) cmbQueue.Items.Add(d.Queue);
-            cmbQueue.SelectedItem = d.Queue;
             numLead.Value = Clamp(d.LeadMinutes, numLead);
             numRefresh.Value = Clamp(d.RefreshMinutes, numRefresh);
             cmbLanguage.SelectedIndex = 0;
@@ -367,12 +580,15 @@ namespace UABlackoutPreWarning
 
             var s = new AppSettings();
             s.ScheduleUrl = url;
-            s.Queue = (cmbQueue.SelectedItem as string) ?? AppSettings.DefaultQueue;
+            s.Addresses = book.Clone();
+            s.Queue = book.Main != null && book.Main.Queue != null ? book.Main.Queue : AppSettings.DefaultQueue;
             s.LeadMinutes = (int)numLead.Value;
             s.RefreshMinutes = (int)numRefresh.Value;
             s.Language = LanguageValues[Math.Max(0, cmbLanguage.SelectedIndex)];
             s.StartWithWindows = chkAutostart.Checked;
             app.ApplySettings(s);
+            book = app.Addresses;       // what was saved, with the results of checks that ran meanwhile
+            ShowAddresses();
             ShowSaved();
         }
 
@@ -452,7 +668,11 @@ namespace UABlackoutPreWarning
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing) savedTimer.Dispose();
+            if (disposing)
+            {
+                savedTimer.Dispose();
+                tips.Dispose();
+            }
             base.Dispose(disposing);
         }
     }

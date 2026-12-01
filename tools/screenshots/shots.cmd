@@ -12,7 +12,7 @@ if not exist out mkdir out
   /out:out\Shots.exe /win32manifest:src\App\app.manifest ^
   /resource:assets\app.ico,UABlackoutPreWarning.app.ico ^
   /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll ^
-  src\Core\*.cs src\App\AboutForm.cs src\App\AssemblyInfo.cs src\App\MainForm.cs src\App\Platform.cs ^
+  src\Core\*.cs src\App\AboutForm.cs src\App\AddressData.cs src\App\AddressForm.cs src\App\AssemblyInfo.cs src\App\Emergencies.cs src\App\MainForm.cs src\App\Platform.cs ^
   src\App\QueueHelpForm.cs src\App\SettingsForm.cs src\App\Theme.cs src\App\Toasts.cs src\App\TrayContext.cs src\App\Visuals.cs tools\screenshots\Shots.cs
 if errorlevel 1 exit /b 1
 set "CULTURE=%~1"

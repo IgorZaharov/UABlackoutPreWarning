@@ -91,7 +91,7 @@ namespace UABlackoutPreWarning.Core
     /// </summary>
     public sealed class WarningPlanner
     {
-        public const int RememberCount = 20;
+        public const int RememberCount = 40;
 
         private readonly List<string> notified = new List<string>();
 
@@ -104,16 +104,26 @@ namespace UABlackoutPreWarning.Core
         /// <summary>Returns warnings due at <paramref name="now"/> and marks them as shown.</summary>
         public List<Warning> Due(IEnumerable<BlackoutSeries> series, DateTime now, int leadMinutes)
         {
+            return Due(series, now, leadMinutes, null);
+        }
+
+        /// <summary>
+        /// The same for one queue: <paramref name="scope"/> (for example "q5.2") keeps the warnings of different queues
+        /// apart. A key without a scope (written before addresses existed) counts as announced for every queue.
+        /// </summary>
+        public List<Warning> Due(IEnumerable<BlackoutSeries> series, DateTime now, int leadMinutes, string scope)
+        {
             var due = new List<Warning>();
             foreach (var s in series)
             {
                 if (now >= s.Start) continue;                       // started or over: no warning
                 if (now < s.Start.AddMinutes(-leadMinutes)) continue; // too early
-                if (notified.Contains(s.Key)) continue;               // already announced
+                var key = string.IsNullOrEmpty(scope) ? s.Key : scope + "_" + s.Key;
+                if (notified.Contains(key) || notified.Contains(s.Key)) continue;   // already announced
                 var minutes = (int)Math.Ceiling((s.Start - now).TotalMinutes - 1e-9);
                 if (minutes < 1) minutes = 1;
                 due.Add(new Warning(s, minutes));
-                Remember(s.Key);
+                Remember(key);
             }
             return due;
         }
@@ -124,13 +134,17 @@ namespace UABlackoutPreWarning.Core
             notified.RemoveAll(delegate(string key)
             {
                 DateTime start;
-                if (!DateTime.TryParseExact(key, "yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture,
-                        DateTimeStyles.None, out start))
-                {
-                    return true;
-                }
+                if (!TryStart(key, out start)) return true;
                 return start < now.AddHours(-24);
             });
+        }
+
+        /// <summary>The start time in a key: "2026-11-12T21:00" or "q5.2_2026-11-12T21:00".</summary>
+        private static bool TryStart(string key, out DateTime start)
+        {
+            var at = key.LastIndexOf('_');
+            var stamp = at >= 0 ? key.Substring(at + 1) : key;
+            return DateTime.TryParseExact(stamp, "yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out start);
         }
 
         /// <summary>Semicolon-separated keys, for the registry.</summary>
@@ -148,11 +162,7 @@ namespace UABlackoutPreWarning.Core
             {
                 var key = part.Trim();
                 DateTime ignored;
-                if (key.Length > 0 && DateTime.TryParseExact(key, "yyyy-MM-dd'T'HH:mm",
-                        CultureInfo.InvariantCulture, DateTimeStyles.None, out ignored))
-                {
-                    Remember(key);
-                }
+                if (key.Length > 0 && TryStart(key, out ignored)) Remember(key);
             }
         }
 

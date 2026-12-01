@@ -3,6 +3,7 @@
 // Licensed under the GNU General Public License v3.0 or later. See LICENSE.
 
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
 using UABlackoutPreWarning.Core;
@@ -35,7 +36,15 @@ namespace UABlackoutPreWarning
         private readonly ProgressLine progress = new ProgressLine();
         private readonly TabButton tabToday = new TabButton(), tabTomorrow = new TabButton();
         private bool showTomorrow;      // which day the strip shows (the tabs); kept when the status refreshes
-        private readonly Panel swatchOff = new Panel(), swatchOn = new Panel();
+        private readonly Panel swatchOff = new Panel(), swatchOn = new Panel(), swatchEmergency = new Panel();
+        private readonly Label lblLegendEmergency, lblEmergency;
+        private bool hasEmergencyLine, hasEmergencyLegend;
+
+        // Address tabs (two or more saved addresses) and the address of the shown one.
+        private readonly Card addressCard = new Card();
+        private readonly List<TabButton> addressTabs = new List<TabButton>();
+        private readonly Label lblAddress;
+        private bool hasAddressCard, hasAddressTabs, updatingTabs;
         private readonly DayStrip strip = new DayStrip();
         private readonly Label lblStatus;
 
@@ -96,11 +105,23 @@ namespace UABlackoutPreWarning
             swatchOn.Tag = Theme.RoleStripOn;
             lblLegendOff = Ui.Inline(S.LegendOff, Ui.Caption, Theme.RoleSub);
             lblLegendOn = Ui.Inline(S.LegendOn, Ui.Caption, Theme.RoleSub);
+            swatchEmergency.Tag = Theme.RoleStripEmergency;
+            lblLegendEmergency = Ui.Inline(S.LegendEmergency, Ui.Caption, Theme.RoleSub);
+            lblEmergency = Ui.Label("", Ui.Body, Theme.RoleWarn);
             strip.Font = Ui.Caption;
-            strip.SetLegend(S.LegendOff, S.LegendOn);
+            strip.SetLegend(S.LegendOff, S.LegendOn, S.StripEmergencyTip, S.StripRepairTip);
             statusCard.Controls.AddRange(new Control[]
-                { stateBadge, lblCaption, lblRange, lblCountdown, progress, tabToday, tabTomorrow, swatchOff, lblLegendOff, swatchOn, lblLegendOn, strip });
+            {
+                stateBadge, lblCaption, lblRange, lblCountdown, progress, lblEmergency, tabToday, tabTomorrow,
+                swatchOff, lblLegendOff, swatchOn, lblLegendOn, swatchEmergency, lblLegendEmergency, strip
+            });
             Controls.Add(statusCard);
+
+            lblAddress = Ui.Label("", Ui.Caption, Theme.RoleSub);
+            addressCard.Controls.Add(lblAddress);
+            addressCard.AccessibleName = S.AddressTabs;
+            addressCard.Visible = false;
+            Controls.Add(addressCard);
 
             lblStatus = Ui.Label("", Ui.Caption, Theme.RoleSub);
             Controls.Add(lblStatus);
@@ -188,6 +209,10 @@ namespace UABlackoutPreWarning
             tabToday.FitWidth();
             tabTomorrow.FitWidth();
             ShowDay();
+            lblEmergency.Text = v.EmergencyLine ?? "";
+            hasEmergencyLine = !string.IsNullOrEmpty(v.EmergencyLine);
+            lblEmergency.Visible = hasEmergencyLine;
+            ShowAddressTabs(v);
             lblStatus.Text = v.StatusLine;
             lblStatus.ForeColor = v.StatusIsError ? T.Warn : T.Sub;
             lblNotice.Text = v.Notice ?? "";
@@ -203,14 +228,71 @@ namespace UABlackoutPreWarning
             if (Icon != icon) Icon = icon;
         }
 
+        /// <summary>
+        /// One tab per saved address (only with two or more), rebuilt when the list or a name changes; the selected
+        /// tab follows the shown address. The card also shows the shown address in full.
+        /// </summary>
+        private void ShowAddressTabs(StatusView v)
+        {
+            bool same = addressTabs.Count == v.Tabs.Count;
+            for (int i = 0; same && i < v.Tabs.Count; i++)
+            {
+                same = (string)addressTabs[i].Tag == v.Tabs[i].Key && addressTabs[i].Text == v.Tabs[i].Value;
+            }
+            if (!same)
+            {
+                foreach (var old in addressTabs)
+                {
+                    addressCard.Controls.Remove(old);
+                    old.Dispose();
+                }
+                addressTabs.Clear();
+                foreach (var pair in v.Tabs)
+                {
+                    var tab = new TabButton();
+                    tab.Text = pair.Value;
+                    tab.Tag = pair.Key;
+                    tab.AccessibleDescription = S.AddressTabs;
+                    tab.FitWidth();
+                    tab.Width = Math.Min(tab.Width, Ui.S(Width96 - 64));
+                    var id = pair.Key;
+                    tab.CheckedChanged += delegate(object sender, EventArgs e)
+                    {
+                        if (((TabButton)sender).Checked && !updatingTabs) app.SelectAddress(id);
+                    };
+                    addressTabs.Add(tab);
+                    addressCard.Controls.Add(tab);
+                }
+                T.Apply(addressCard);
+            }
+            updatingTabs = true;
+            foreach (var tab in addressTabs) tab.Checked = (string)tab.Tag == v.SelectedId;
+            updatingTabs = false;
+            hasAddressTabs = addressTabs.Count > 0;
+            lblAddress.Text = v.AddressLine ?? "";
+            hasAddressCard = hasAddressTabs || lblAddress.Text.Length > 0;
+            addressCard.Visible = hasAddressCard;
+        }
+
         /// <summary>The strip shows the day of the selected tab; "now" is marked on today only.</summary>
         private void ShowDay()
         {
             if (lastView == null) return;
             var slots = showTomorrow ? lastView.TomorrowSlots : lastView.TodaySlots;
+            var extra = showTomorrow ? lastView.TomorrowExtra : lastView.TodayExtra;
             strip.SetData(slots, showTomorrow ? -1 : lastView.NowFraction);
-            strip.Message = slots != null ? null : (showTomorrow ? S.StripTomorrowNotPublished : S.NoGridForToday);
-            strip.AccessibleName = S.StripDescription(slots, showTomorrow);
+            strip.SetExtra(extra);
+            bool legend = extra != null;
+            if (legend != hasEmergencyLegend)
+            {
+                hasEmergencyLegend = legend;
+                swatchEmergency.Visible = legend;
+                lblLegendEmergency.Visible = legend;
+                Arrange();
+            }
+            strip.Message = slots != null ? null : (lastView.NoAddress ? S.AddAddressPrompt : (showTomorrow ? S.StripTomorrowNotPublished : S.NoGridForToday));
+            strip.AccessibleName = S.StripDescription(slots, showTomorrow) +
+                                   (lastView.EmergencyLine != null ? ". " + lastView.EmergencyLine : "");
         }
 
         /// <summary>Places every control top-down in real pixels and fits the window height to the content.</summary>
@@ -228,8 +310,29 @@ namespace UABlackoutPreWarning
             btnSettings.Location = new Point(btnAbout.Left - Ui.S(4) - btnSettings.Width, top);
             lblBadge.Location = new Point(margin, top + (row - lblBadge.Height) / 2);
 
-            // Status card.
+            // Address tabs and the full address of the shown one.
             int pad = Ui.S(16), inner = width - 2 * pad;
+            int cardTop = top + row + Ui.S(8);
+            if (hasAddressCard)
+            {
+                int ay = Ui.S(6), ax = pad - Ui.S(8);
+                foreach (var tab in addressTabs)
+                {
+                    if (ax > pad - Ui.S(8) && ax + tab.Width > pad + inner + Ui.S(8))
+                    {
+                        ax = pad - Ui.S(8);
+                        ay += tab.Height;
+                    }
+                    tab.Location = new Point(ax, ay);
+                    ax += tab.Width + Ui.S(4);
+                }
+                ay = hasAddressTabs ? addressTabs[addressTabs.Count - 1].Bottom + Ui.S(2) : Ui.S(10);
+                if (lblAddress.Text.Length > 0) ay = Ui.Fit(lblAddress, pad, ay, inner);
+                addressCard.SetBounds(margin, cardTop, width, ay + Ui.S(10));
+                cardTop = addressCard.Bottom + Ui.S(8);
+            }
+
+            // Status card.
             // Caption with the power-state badge before it.
             stateBadge.Location = new Point(pad, pad);
             int captionLeft = stateBadge.Right + Ui.S(8);
@@ -253,19 +356,27 @@ namespace UABlackoutPreWarning
             // Progress line under the time.
             progress.SetBounds(pad, y + Ui.S(6), inner, progress.Height);
             y = progress.Bottom;
+            if (hasEmergencyLine) y = Ui.Fit(lblEmergency, pad, y + Ui.S(8), inner);
 
             // Day tabs (text aligned with the card's content edge) and the legend on the right.
             y += Ui.S(8);
             tabToday.Location = new Point(pad - Ui.S(8), y);
             tabTomorrow.Location = new Point(tabToday.Right + Ui.S(4), y);
             int sw = Ui.S(10), legendTop = y + (tabToday.Height - lblLegendOn.Height) / 2;
-            lblLegendOn.Location = new Point(pad + inner - lblLegendOn.Width, legendTop);
+            int legendRight = pad + inner;
+            if (hasEmergencyLegend)
+            {
+                lblLegendEmergency.Location = new Point(legendRight - lblLegendEmergency.Width, legendTop);
+                swatchEmergency.SetBounds(lblLegendEmergency.Left - Ui.S(6) - sw, legendTop + (lblLegendEmergency.Height - sw) / 2, sw, sw);
+                legendRight = swatchEmergency.Left - Ui.S(12);
+            }
+            lblLegendOn.Location = new Point(legendRight - lblLegendOn.Width, legendTop);
             swatchOn.SetBounds(lblLegendOn.Left - Ui.S(6) - sw, legendTop + (lblLegendOn.Height - sw) / 2, sw, sw);
             lblLegendOff.Location = new Point(swatchOn.Left - Ui.S(12) - lblLegendOff.Width, legendTop);
             swatchOff.SetBounds(lblLegendOff.Left - Ui.S(6) - sw, swatchOn.Top, sw, sw);
             y = tabToday.Bottom + Ui.S(8);
             strip.SetBounds(pad, y, inner, Ui.S(46));
-            statusCard.SetBounds(margin, top + row + Ui.S(8), width, strip.Bottom + pad);
+            statusCard.SetBounds(margin, cardTop, width, strip.Bottom + pad);
 
             y = Ui.Fit(lblStatus, margin + Ui.S(2), statusCard.Bottom + Ui.S(8), width - Ui.S(4));
 
@@ -348,7 +459,9 @@ namespace UABlackoutPreWarning
         private string message;
 
         private readonly ToolTip tip = new ToolTip();
-        private string offText = "", onText = "";
+        private string offText = "", onText = "", emergencyText = "", repairText = "";
+        private byte[] extra;           // lower half: 1 = emergency, 2 = possible planned works
+        private Color Emergency = Color.FromArgb(0xF0, 0xA3, 0x0A);
         private int tipSlot = -1;
 
         public DayStrip()
@@ -360,10 +473,19 @@ namespace UABlackoutPreWarning
         }
 
         /// <summary>Words for the hover tooltip ("12:00–12:30 · без світла").</summary>
-        public void SetLegend(string off, string on)
+        public void SetLegend(string off, string on, string emergency, string repair)
         {
             offText = off;
             onText = on;
+            emergencyText = emergency;
+            repairText = repair;
+        }
+
+        /// <summary>Emergencies and possible planned works of the day, drawn in the lower half of the blocks.</summary>
+        public void SetExtra(byte[] cells)
+        {
+            extra = cells;
+            Invalidate();
         }
 
         /// <summary>Hovering a block names its half-hour and whether there is power then.</summary>
@@ -373,7 +495,7 @@ namespace UABlackoutPreWarning
             float hourGap = Ui.S(3), hourWidth = (ClientSize.Width - 23 * hourGap) / 24;
             int hour = (int)(e.X / (hourWidth + hourGap));
             float inHour = e.X - hour * (hourWidth + hourGap);
-            int slot = hour < 0 || hour > 23 || inHour > hourWidth || slots == null ? -1 : 2 * hour + (inHour < hourWidth / 2 ? 0 : 1);
+            int slot = hour < 0 || hour > 23 || inHour > hourWidth || (slots == null && extra == null) ? -1 : 2 * hour + (inHour < hourWidth / 2 ? 0 : 1);
             if (slot == tipSlot) return;
             tipSlot = slot;
             if (slot < 0)
@@ -382,7 +504,8 @@ namespace UABlackoutPreWarning
                 return;
             }
             var text = string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0:00}:{1:00}–{2:00}:{3:00} · {4}",
-                slot / 2, slot % 2 * 30, (slot + 1) / 2, (slot + 1) % 2 * 30, slots[slot] ? offText : onText);
+                slot / 2, slot % 2 * 30, (slot + 1) / 2, (slot + 1) % 2 * 30, slots == null ? "--" : (slots[slot] ? offText : onText));
+            if (extra != null && extra[slot] != 0) text += " · " + (extra[slot] == 1 ? emergencyText : repairText);
             tip.Show(text, this, e.X + Ui.S(12), -Ui.S(28), 4000);
         }
 
@@ -404,6 +527,7 @@ namespace UABlackoutPreWarning
             Off = t.StripOff;
             On = t.StripOn;
             Unknown = t.StripUnknown;
+            Emergency = t.StripEmergency;
             Marker = t.Text;
             TickColour = t.Sub;
             ForeColor = t.Sub;
@@ -431,7 +555,7 @@ namespace UABlackoutPreWarning
             float hourWidth = (width - 23 * hourGap) / 24;
             float halfWidth = (hourWidth - halfGap) / 2;
 
-            if (slots == null && !string.IsNullOrEmpty(message))
+            if (slots == null && extra == null && !string.IsNullOrEmpty(message))
             {
                 // No grid for this day: one plain bar carrying the message instead of 48 empty blocks.
                 using (var brush = new SolidBrush(Unknown)) g.FillRectangle(brush, 0, barTop, width, barHeight);
@@ -439,17 +563,19 @@ namespace UABlackoutPreWarning
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
             }
             g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            for (int h = 0; h < 24 && !(slots == null && !string.IsNullOrEmpty(message)); h++)
+            for (int h = 0; h < 24 && !(slots == null && extra == null && !string.IsNullOrEmpty(message)); h++)
             {
                 float x = HourLeft(h, hourWidth, hourGap);
                 for (int k = 0; k < 2; k++)
                 {
                     int i = 2 * h + k;
                     var colour = slots == null ? Unknown : (slots[i] ? Off : On);
-                    using (var path = Ui.Round(new RectangleF(x + k * (halfWidth + halfGap), barTop, halfWidth, barHeight), Ui.S(2)))
+                    var cell = new RectangleF(x + k * (halfWidth + halfGap), barTop, halfWidth, barHeight);
+                    using (var path = Ui.Round(cell, Ui.S(2)))
                     using (var brush = new SolidBrush(colour))
                     {
                         g.FillPath(brush, path);
+                        if (extra != null && extra[i] != 0) PaintLowerHalf(g, path, cell, extra[i] == 2);
                     }
                 }
             }
@@ -482,6 +608,29 @@ namespace UABlackoutPreWarning
                     TextRenderer.DrawText(g, text, Font, new Point(left, textTop), ForeColor, TextFormatFlags.NoPadding);
                 }
             }
+        }
+
+        /// <summary>
+        /// The lower half of a block in amber with dark diagonal stripes (so the state is not told by colour alone);
+        /// possible planned works use wider gaps. The stripes are anchored to the strip, so neighbours join up.
+        /// </summary>
+        private void PaintLowerHalf(Graphics g, System.Drawing.Drawing2D.GraphicsPath block, RectangleF cell, bool repair)
+        {
+            var half = new RectangleF(cell.X, cell.Y + cell.Height / 2, cell.Width, cell.Height / 2);
+            var oldClip = g.Clip;
+            g.SetClip(block, System.Drawing.Drawing2D.CombineMode.Intersect);
+            g.SetClip(half, System.Drawing.Drawing2D.CombineMode.Intersect);
+            using (var brush = new SolidBrush(Emergency)) g.FillRectangle(brush, half);
+            float step = Ui.S(repair ? 8 : 6), width = Ui.S(2);
+            using (var pen = new Pen(Color.FromArgb(140, 0x1A, 0x12, 0x08), width))
+            {
+                for (float s = (float)Math.Floor((half.Left - half.Height) / step) * step; s < half.Right; s += step)
+                {
+                    g.DrawLine(pen, s, half.Bottom, s + half.Height, half.Top);
+                }
+            }
+            g.Clip = oldClip;
+            oldClip.Dispose();
         }
 
         private static float HourLeft(int hour, float hourWidth, float hourGap)

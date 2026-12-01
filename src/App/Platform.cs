@@ -41,10 +41,43 @@ namespace UABlackoutPreWarning
                     s.Language = GetString(key, "Language", s.Language);
                     s.KnownQueues = GetString(key, "KnownQueues", s.KnownQueues);
                     s.NotifiedSeries = GetString(key, "NotifiedSeries", s.NotifiedSeries);
+                    // Absent (an older version): Normalize turns the saved queue into the first entry.
+                    s.Addresses = AddressBook.FromJson(GetString(key, "Addresses", null));
                 }
             }
+            if (firstRun) s.Addresses = new AddressBook();      // a new user picks an address first
             s.Normalize();
             return s;
+        }
+
+        /// <summary>A text value of the app's key (null when absent or unreadable).</summary>
+        public string LoadText(string name)
+        {
+            try
+            {
+                using (var key = Registry.CurrentUser.OpenSubKey(KeyPath))
+                {
+                    return key == null ? null : key.GetValue(name) as string;
+                }
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        public void SaveText(string name, string value)
+        {
+            try
+            {
+                using (var key = Registry.CurrentUser.CreateSubKey(KeyPath))
+                {
+                    key.SetValue(name, value ?? "", RegistryValueKind.String);
+                }
+            }
+            catch (Exception)
+            {
+            }
         }
 
         public void Save(AppSettings s)
@@ -60,6 +93,7 @@ namespace UABlackoutPreWarning
                 key.SetValue("Language", s.Language ?? "", RegistryValueKind.String);
                 key.SetValue("KnownQueues", s.KnownQueues ?? "", RegistryValueKind.String);
                 key.SetValue("NotifiedSeries", s.NotifiedSeries ?? "", RegistryValueKind.String);
+                if (s.Addresses != null) key.SetValue("Addresses", s.Addresses.ToJson(), RegistryValueKind.String);
             }
         }
 
@@ -146,8 +180,19 @@ namespace UABlackoutPreWarning
 
         public static byte[] Get(string url, string accept, int maxBytes, out string contentType)
         {
+            return Send(url, accept, null, maxBytes, out contentType);
+        }
+
+        /// <summary>A form POST (application/x-www-form-urlencoded, as the ztoe address search sends it).</summary>
+        public static byte[] Post(string url, string accept, string form, int maxBytes, out string contentType)
+        {
+            return Send(url, accept, form ?? "", maxBytes, out contentType);
+        }
+
+        private static byte[] Send(string url, string accept, string form, int maxBytes, out string contentType)
+        {
             var request = (HttpWebRequest)WebRequest.Create(url);
-            request.Method = "GET";
+            request.Method = form == null ? "GET" : "POST";
             request.Timeout = TimeoutMs;
             request.ReadWriteTimeout = TimeoutMs;
             request.UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) UABlackoutPreWarning/" + AppInfo.Version;
@@ -156,6 +201,13 @@ namespace UABlackoutPreWarning
             request.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
             request.CachePolicy = new RequestCachePolicy(RequestCacheLevel.NoCacheNoStore);
             if (request.Proxy != null) request.Proxy.Credentials = CredentialCache.DefaultNetworkCredentials;
+            if (form != null)
+            {
+                var body = Encoding.ASCII.GetBytes(form);      // the caller percent-encodes the values
+                request.ContentType = "application/x-www-form-urlencoded";
+                request.ContentLength = body.Length;
+                using (var stream = request.GetRequestStream()) stream.Write(body, 0, body.Length);
+            }
 
             using (var response = (HttpWebResponse)request.GetResponse())
             using (var stream = response.GetResponseStream())

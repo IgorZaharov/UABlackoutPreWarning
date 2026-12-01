@@ -1,16 +1,20 @@
-# UABlackoutPreWarning — Design (as built, v1.5.0)
+# UABlackoutPreWarning — Design (as built, v1.6.0)
 
 UABlackoutPreWarning is a portable Windows tray utility. It reads the Zhytomyroblenergo (ZTOE) outage
 schedule and warns the user a set number of minutes before each scheduled blackout, so work can be
 saved on a PC without a UPS. User documentation (Ukrainian) is in [README.md](../README.md).
 
-- **Deliverable:** one `UABlackoutPreWarning.exe` (~200 KB), no installer, no files beside it. At run time it
-  writes only the registry and one toast icon (`%LOCALAPPDATA%\UABlackoutPreWarning\toast-icon.png`).
+- **Deliverable:** one `UABlackoutPreWarning.exe` (~250 KB), no installer, no files beside it. At run time it
+  writes only the registry, one toast icon (`%LOCALAPPDATA%\UABlackoutPreWarning\toast-icon.png`) and, in the
+  same folder, the address list cache `address-index.json` (Igor's choice in 1.6.0).
   At start-up it also reads `donations.json` from this repository on GitHub (kept in memory only).
 - **Runs on:** clean Windows 10 (1607+) and Windows 11, x86 and x64. Needs only the .NET Framework 4.6.2+
   that ships with Windows.
 - **Licence:** GNU GPL v3.
-- **Out of scope:** other oblenergos, emergency (unscheduled) outages, mobile or web versions.
+- **Since 1.6.0** (ported from the Android app, IgorZaharov/Android-ZTBlackoutPreWarning 1.4.3): up to 5 saved
+  addresses or queues, the queue found from the address on the ztoe search form, and emergency outages and
+  possible planned works from the PowerOn API for every address.
+- **Out of scope:** other oblenergos, mobile or web versions, push delivery (emergencies are polled).
 
 ## Source page
 
@@ -77,6 +81,8 @@ days, and a next outage on another day is labelled ("завтра 09:00–12:00"
 | Own controls for the Windows 11 look | WinForms has no Fluent controls and WinUI/WPF would break the single-exe rule: cards, buttons, the toggle switch, the field frame and the drop-down are owner-drawn in `Theme.cs`; native controls stay underneath where they exist (Button, CheckBox, ComboBox, TextBox, NumericUpDown), so keyboard and screen readers work as before |
 | Layout in real pixels | The app is system-DPI aware, so one factor (system DPI / 96) holds for the run: windows use `AutoScaleMode.None` and place controls with `Ui.S(...)` from measured text. WinForms auto-scaling misplaced controls at 125 % twice before |
 | Hand-written JSON reader for donations | `DonationList` reads only the small array the file needs; no JSON library or extra framework reference |
+| Small general JSON reader/writer (`Core/Json.cs`) | PowerOn answers (both the ld+json collection and a plain array; any other shape is a failure, never "no emergency"), the saved addresses, the emergency ledger and the address cache. No JSON library |
+| Port of the Android core with its golden cases | Street/house keys, house variants, PowerOn mapping and the emergency ledger follow the Android `spec/`; `tests/Fixtures/vectors/*.json` are copies of its `spec/vectors`, so both apps give the same answers |
 
 ### Components
 
@@ -84,15 +90,24 @@ days, and a next outage on another day is labelled ("завтра 09:00–12:00"
 | --- | --- | --- | --- |
 | `src/Core/ScheduleParser.cs` | `ScheduleParser` | Grid(s), dates, update time, banner, row labels, red-cell detection | Yes |
 | `src/Core/Schedule.cs` | `SeriesBuilder` | Red slots → series, midnight join across days, current/next series | Yes |
-| `src/Core/Schedule.cs` | `WarningPlanner` | Which warnings are due; remembers the last 20 warned series | Yes |
-| `src/Core/NextBlackout.cs` | `NextBlackout` | Main window's next-blackout caption, time (or "--:--"), countdown or note, power state and progress share | Yes |
+| `src/Core/Schedule.cs` | `WarningPlanner` | Which warnings are due, per queue (keys `q5.2_<start>`); remembers the last 40; a 1.5 key without a queue counts for every queue | Yes |
+| `src/Core/Json.cs` | `Json` | JSON parse and write | Yes |
+| `src/Core/AddressKeys.cs` | `TextNorm`, `StreetKey`, `HouseKey`, `ConsumerType`, `HouseVariants` | Comparison keys for street and house names (apostrophes, Latin/Cyrillic look-alikes, type words), a house listed with several queues | Yes (Android vectors) |
+| `src/Core/ZtoeAddress.cs` | `Rems`, `ZtoeAddressParser` | The 19 REMs with ztoe and PowerOn ids; the selects and the house table of the ztoe search page; duplicate street spellings merged | Yes (saved page) |
+| `src/Core/PowerOn.cs` | `PowerOn` | PowerOn rows, timestamps (Kyiv wall clock, the `+00:00` label dropped), rows → emergencies (merged when they overlap) and repair works, query URLs | Yes (Android vectors, saved answer) |
+| `src/Core/Emergency.cs` | `EmergencyLedger` | Per-address record of seen emergencies: start / new estimate (≥ 10 min) / end events, 60 min grace, 48 h history, one continuous outage announced once | Yes (Android vectors) |
+| `src/Core/Addresses.cs` | `SavedAddress`, `AddressBook`, `AddressIndex` | Saved addresses (≤ 5, duplicates refused, migration from the 1.5 queue, labels, JSON with repair); the cache of settlement/street/house lists | Yes |
+| `src/Core/NextBlackout.cs` | `NextBlackout` | Main window's next-blackout caption, time (or "--:--"), countdown or note, power state and progress share; an emergency in progress; the strip's lower-half cells | Yes |
 | `src/Core/Schedule.cs` | `KyivClock`, `PageDecoder` | Kyiv wall-clock time; charset detection (header, meta, cp1251) | Yes |
 | `src/Core/Settings.cs` | `AppSettings` | Defaults, ranges, normalisation, queue list, UI language | Yes |
 | `src/Core/Strings.cs` | `Strings` | Ukrainian and English text, language choice, time/duration formatting, the day strip's spoken text | Yes |
 | `src/Core/Donations.cs` | `DonationList`, `DonationLink` | Reads donations.json; keeps only titled https links | Yes |
-| `src/App/TrayContext.cs` | `TrayContext` | Tray icon, menu, timers, downloads, warnings, tooltip, sleep/resume, language change, donations download | No |
-| `src/App/MainForm.cs` | `MainForm`, `DayStrip` | Main window: toolbar (Segoe Fluent/MDL2 glyphs), status card, day strip (24 hour blocks, labels every 2 h, spoken as text), site notice, links | No |
-| `src/App/SettingsForm.cs` | `SettingsForm`, `StatusLabel` | Preferences: sections of cards, validation (error text under the address), Restore defaults, Save ("Saved" announced); opens over the main window, one at a time | No |
+| `src/App/TrayContext.cs` | `TrayContext` | Tray icon, menu, timers, downloads, warnings per queue, emergency notifications, address checks after each download, the shown address, tooltip, sleep/resume, language change, donations download | No |
+| `src/App/AddressData.cs` | `AddressDirectory`, `AddressChecker` | ztoe address lists (form POSTs, cache file); PowerOn ids (7 days), emergencies and repair works per address; the ztoe queue re-check every 6 hours | No |
+| `src/App/Emergencies.cs` | `AddressState`, `EmergencyStore` | The ledger per address and the announced keys, in the registry | No |
+| `src/App/AddressForm.cs` | `AddressForm`, `SearchList`, `FluentList` | The address picker (REM, settlement, street, building with search fields; queue variant; or a queue only) | No |
+| `src/App/MainForm.cs` | `MainForm`, `DayStrip` | Main window: toolbar (Segoe Fluent/MDL2 glyphs), address tabs, status card, emergency line, day strip (24 hour blocks, labels every 2 h, amber striped lower half for emergencies and repair works, spoken as text), site notice, links | No |
+| `src/App/SettingsForm.cs` | `SettingsForm`, `StatusLabel` | Preferences: address cards (Planned / Emergency switches, edit, move up, delete, add), sections of cards, validation (error text under the URL), Restore defaults, Save ("Saved" announced); opens over the main window, one at a time | No |
 | `src/App/QueueHelpForm.cs` | `QueueHelpForm` | "Як дізнатися свою чергу" dialog | No |
 | `src/App/Theme.cs` | `Theme`, `Ui`, `Card`, `FluentButton`, `ToggleSwitch`, `FieldHost`, `FluentCombo` | Windows 11 colours applied in place, fonts and pixel scale, the owner-drawn controls, title bar and Mica (DWM), tray menu | No |
 | `src/App/Visuals.cs` | `Backdrop`, `Motion`, `Fader`, `Bulb`, `StateIcons`, `StateBadge`, `ProgressLine` | Mica-like backdrop, animations, the bulb drawn at any size (tray/window icons, badge), the progress line | No |
@@ -123,6 +138,32 @@ already known.
 | Download or parse fails | Keeps the last good schedule; retries after 1, 2, 5 min; one "may be out of date" notice after 3 failures |
 | PC resumes from sleep | Immediate refresh and evaluation |
 
+With several addresses the plan above runs once per queue of the addresses whose **Planned** switch is on.
+Two addresses on one queue share one warning, which names both (`Київська 77 · Соборна 3`).
+
+### Emergencies (PowerOn)
+
+After every schedule download (and after Save when the addresses changed) the app asks PowerOn about each
+address in the background:
+
+1. PowerOn ids: city ids by the settlement name inside the REM (`pw_cities?name=…&otg.id=…`), then street ids by
+   `StreetKey` (`pw_streets?city.id[]=…`). Cached in the address for 7 days. No street → "address not found".
+2. `pw_accidents?street.id[]=…&switchSubReason[]=0,1,3` → emergencies of the house (`buildingNames`, `HouseKey`),
+   rows dated beyond tomorrow dropped; `pw_accident_planeds` → possible planned works (shown, never announced).
+3. The ledger turns the answer into events: start (once; an outage already over when first seen is silent),
+   new restoration estimate (moved ≥ 10 min), end (only after a confirmed answer; a failed request changes
+   nothing). Keys `emerg_start_<address key>_<start>` etc. are kept 7 days so nothing is shown twice.
+4. An event is shown when the address's **Emergency** switch is on. A start inside a scheduled outage the user
+   was warned about is dropped (or shown as a new estimate when it lasts longer); an end while the schedule
+   still has the power off is dropped.
+5. Every 6 hours the address's queue is read from ztoe again; a house listed with several queues keeps the
+   chosen variant (households first by default). A failed check keeps the saved address and queue.
+
+The main window shows the selected address (tabs with two or more addresses): an emergency in progress
+replaces the caption ("Аварійне відключення", estimate), the emergency line names the next one, and the strip
+draws emergencies and repair works in the lower half of the blocks. The tray icon and tooltip follow the
+first address.
+
 ## Settings (registry)
 
 `HKCU\Software\UABlackoutPreWarning`
@@ -130,12 +171,15 @@ already known.
 | Value | Type | Default | Holds |
 | --- | --- | --- | --- |
 | `ScheduleUrl` | REG_SZ | `https://www.ztoe.com.ua/unhooking-search.php` | Schedule page |
-| `Queue` | REG_SZ | `5.2` | Selected row |
+| `Queue` | REG_SZ | `5.2` | The first address's queue (kept for older versions; migrated into `Addresses` on the first start of 1.6) |
+| `Addresses` | REG_SZ | not set | JSON (`schemaVersion` 1): up to 5 addresses or queues with their switches, the chosen queue variant, PowerOn ids and the last ztoe check |
+| `EmergencyLedger` | REG_SZ | not set | JSON: seen emergencies per address key (48 h) |
+| `EmergencyNotified` | REG_SZ | not set | JSON: emergency notification keys already shown (7 days, at most 300) |
 | `LeadMinutes` | REG_DWORD | 10 | 1–120 |
 | `RefreshMinutes` | REG_DWORD | 30 | 5–240 |
 | `StartWithWindows` | REG_DWORD | 0 | Checkbox |
 | `KnownQueues` | REG_SZ | `1.1;…;6.2` | Row labels last seen on the page |
-| `NotifiedSeries` | REG_SZ | empty | Last 20 warned series |
+| `NotifiedSeries` | REG_SZ | empty | Last 40 warned series (`q<queue>_<start>`) |
 | `DarkTheme` | REG_DWORD | 0 | Dark-theme switch; saved the moment it is clicked |
 | `Language` | REG_SZ | empty | UI language: empty = as Windows, `uk`, `en` |
 | `MainWindowPosition` | REG_SZ | not set | "x,y" of the main window when it was last closed; ignored if no longer on any screen |
@@ -151,12 +195,15 @@ Start with Windows writes `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\UA
 | `build.sh` | Linux/macOS with Mono | Development build (no manifest; DPI awareness is also set in code) and tests |
 | GitHub Actions | `windows-latest` | `build.cmd` on every push; a `v*` tag or a published release gets `UABlackoutPreWarning.exe` attached (not zipped) |
 
-`tests/Core.Tests` is a dependency-free test runner (35 tests) covering the fixture, synthetic markup
+`tests/Core.Tests` is a dependency-free test runner (64 tests) covering the fixture, synthetic markup
 (no `<tbody>`, `bgcolor`, multiple days, malformed rows), planner rules, settings, strings, the language
-choice and donations.json (including the repository's own file).
+choice and donations.json (including the repository's own file). Since 1.6.0 it also runs the Android golden
+cases (`tests/Fixtures/vectors`), a saved ztoe address page and a saved PowerOn answer of 01.12.2026, the JSON
+reader, the address book and the address cache.
 
 `tools\screenshots\shots.cmd <culture> <folder> windows` opens every window in both themes on a real desktop,
-plus the queue help and a language switch, and saves PNGs (no toast); it uses the working copy's
+plus the queue help, the address picker (Житомир, проспект Миру, 23-А) and a language switch, and saves PNGs
+(no toast). Without a visible desktop (a minimised remote session) it draws each window instead; it uses the working copy's
 `donations.json`, so the Donations section can be checked before the file is pushed.
 
 Manual test matrix before a release: Windows 10 22H2 x86 and x64, Windows 10 LTSC 2019 x64, Windows 11

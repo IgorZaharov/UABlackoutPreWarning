@@ -56,9 +56,17 @@ namespace UABlackoutPreWarning.Core
         /// <summary>Keys of the last announced outages (see <see cref="WarningPlanner"/>).</summary>
         public string NotifiedSeries { get; set; }
 
+        /// <summary>
+        /// Saved addresses and queues (up to 5). <see cref="Queue"/> mirrors the first one's queue, so an older
+        /// version started later still finds a queue.
+        /// </summary>
+        public AddressBook Addresses { get; set; }
+
         public AppSettings Clone()
         {
-            return (AppSettings)MemberwiseClone();
+            var c = (AppSettings)MemberwiseClone();
+            if (Addresses != null) c.Addresses = Addresses.Clone();
+            return c;
         }
 
         /// <summary>Replaces missing or out-of-range values with defaults.</summary>
@@ -73,6 +81,9 @@ namespace UABlackoutPreWarning.Core
             if (ParseQueues(KnownQueues).Count == 0) KnownQueues = string.Join(";", DefaultQueues);
             if (NotifiedSeries == null) NotifiedSeries = "";
             if (Language != LanguageUkrainian && Language != LanguageEnglish) Language = LanguageAuto;
+            if (Addresses == null) Addresses = AddressBook.Migrate(Queue);
+            var main = Addresses.Main;
+            if (main != null && IsQueueLabel(main.Queue)) Queue = main.Queue;
         }
 
         /// <summary>Queue labels for the drop-down; always contains the selected queue.</summary>

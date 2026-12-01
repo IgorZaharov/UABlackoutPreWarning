@@ -118,6 +118,69 @@ namespace UABlackoutPreWarning.Core
         public string TooltipNone { get; private set; }
         public string TooltipError { get; private set; }
 
+        // Addresses (main window, Preferences, address dialog).
+        public string HouseShort { get; private set; }
+        public string NoAddress { get; private set; }
+        public string AddAddressPrompt { get; private set; }
+        public string NoQueueBadge { get; private set; }
+        public string AddressTabs { get; private set; }
+        public string EmergencyNow { get; private set; }
+        public string EmergencyUntil { get; private set; }        // {0} = time
+        public string EmergencyUnknownEnd { get; private set; }
+        public string EmergencyLine { get; private set; }         // {0} = range
+        public string RepairLine { get; private set; }            // {0} = range
+        public string LegendEmergency { get; private set; }
+        public string StripEmergencyTip { get; private set; }
+        public string StripRepairTip { get; private set; }
+        public string PowerOnChecked { get; private set; }        // {0} = time
+        public string PowerOnFailed { get; private set; }         // {0} = reason
+        public string PowerOnUnresolved { get; private set; }
+        public string SectionAddresses { get; private set; }
+        public string QueueOnly { get; private set; }             // {0} = queue
+        public string QueueLower { get; private set; }            // {0} = queue
+        public string SwitchPlanned { get; private set; }
+        public string SwitchEmergency { get; private set; }
+        public string EmergencyNeedsAddress { get; private set; }
+        public string ButtonEdit { get; private set; }
+        public string ButtonUp { get; private set; }
+        public string ButtonDelete { get; private set; }
+        public string AddAddressTitle { get; private set; }
+        public string AddAddressHint { get; private set; }
+        public string ButtonAdd { get; private set; }
+        public string AddressTitleNew { get; private set; }
+        public string AddressTitleEdit { get; private set; }
+        public string ModeAddress { get; private set; }
+        public string ModeQueue { get; private set; }
+        public string LabelRem { get; private set; }
+        public string LabelSettlement { get; private set; }
+        public string LabelStreet { get; private set; }
+        public string LabelHouse { get; private set; }
+        public string SearchHint { get; private set; }
+        public string LabelVariant { get; private set; }
+        public string ConsumerHousehold { get; private set; }
+        public string ConsumerBusiness { get; private set; }
+        public string LabelName { get; private set; }
+        public string NameHint { get; private set; }
+        public string LoadingList { get; private set; }
+        public string LoadFailed { get; private set; }            // {0} = reason
+        public string ButtonRetry { get; private set; }
+        public string PickHouse { get; private set; }
+        public string DuplicateAddress { get; private set; }
+        public string ButtonCancel { get; private set; }
+        public string ButtonDone { get; private set; }
+
+        // Emergency notifications (texts of the Android app, spec/NOTIFICATIONS.md 2.5).
+        public string EmergencyStartTitle { get; private set; }
+        public string EmergencyUpcomingTitle { get; private set; }
+        public string EmergencyEtaTitle { get; private set; }
+        public string EmergencyEndTitle { get; private set; }
+        public string EmergencyCancelledTitle { get; private set; }
+        public string EmergencyStartBody { get; private set; }    // {0} = start, {1} = estimate
+        public string EmergencyStartNoEta { get; private set; }   // {0} = start
+        public string EmergencyEtaBody { get; private set; }      // {0} = estimate
+        public string EmergencyEndBody { get; private set; }      // {0} = start
+        public string EmergencyEarlyEndBody { get; private set; } // {0} = estimate
+
         public string HoursMinutes { get; private set; }          // {0} h {1} min
         public string MinutesOnly { get; private set; }           // {0} min
         public string AlreadyRunning { get; private set; }
@@ -247,6 +310,65 @@ namespace UABlackoutPreWarning.Core
             s.TooltipNow = "Світла немає до {0}";
             s.TooltipNone = "Відключень не заплановано";
             s.TooltipError = "Графік недоступний";
+            s.HouseShort = "буд.";
+            s.NoAddress = "Адресу не вибрано";
+            s.AddAddressPrompt = "Додайте адресу або чергу в параметрах";
+            s.NoQueueBadge = "Без черги";
+            s.AddressTabs = "Адреси";
+            s.EmergencyNow = "Аварійне відключення";
+            s.EmergencyUntil = "орієнтовно до {0}";
+            s.EmergencyUnknownEnd = "час відновлення невідомий";
+            s.EmergencyLine = "Аварійне відключення {0}";
+            s.RepairLine = "Можливі планові роботи {0}";
+            s.LegendEmergency = "аварійне";
+            s.StripEmergencyTip = "аварійне відключення";
+            s.StripRepairTip = "можливі планові роботи";
+            s.PowerOnChecked = "аварійні перевірено {0}";
+            s.PowerOnFailed = "аварійні: немає даних ({0})";
+            s.PowerOnUnresolved = "аварійні: адресу не знайдено на сайті аварійних відключень";
+            s.SectionAddresses = "Адреси";
+            s.QueueOnly = "Лише черга {0}";
+            s.QueueLower = "черга {0}";
+            s.SwitchPlanned = "Планові";
+            s.SwitchEmergency = "Аварійні";
+            s.EmergencyNeedsAddress = "Аварійні відключення - лише для адреси";
+            s.ButtonEdit = "Змінити";
+            s.ButtonUp = "Вище";
+            s.ButtonDelete = "Видалити";
+            s.AddAddressTitle = "Додати адресу";
+            s.AddAddressHint = "До 5 адрес або черг. Перша - основна: її стан показує значок у треї.";
+            s.ButtonAdd = "Додати";
+            s.AddressTitleNew = "Нова адреса";
+            s.AddressTitleEdit = "Змінити адресу";
+            s.ModeAddress = "За адресою";
+            s.ModeQueue = "Лише черга";
+            s.LabelRem = "РЕМ";
+            s.LabelSettlement = "Населений пункт";
+            s.LabelStreet = "Вулиця";
+            s.LabelHouse = "Будинок";
+            s.SearchHint = "Пошук";
+            s.LabelVariant = "Сайт вказує для будинку кілька черг";
+            s.ConsumerHousehold = "побутові споживачі";
+            s.ConsumerBusiness = "непобутові (юридичні) споживачі";
+            s.LabelName = "Назва (необов'язково)";
+            s.NameHint = "Наприклад, Дім або Робота";
+            s.LoadingList = "Завантаження…";
+            s.LoadFailed = "Не вдалося завантажити ({0})";
+            s.ButtonRetry = "Повторити";
+            s.PickHouse = "Оберіть будинок";
+            s.DuplicateAddress = "Ця адреса вже збережена";
+            s.ButtonCancel = "Скасувати";
+            s.ButtonDone = "Готово";
+            s.EmergencyStartTitle = "Аварійне відключення";
+            s.EmergencyUpcomingTitle = "Заплановано аварійне відключення";
+            s.EmergencyEtaTitle = "Змінився час відновлення";
+            s.EmergencyEndTitle = "Аварійне відключення завершено";
+            s.EmergencyCancelledTitle = "Аварійне відключення скасовано";
+            s.EmergencyStartBody = "Початок: {0}. Орієнтовне відновлення: {1}.";
+            s.EmergencyStartNoEta = "Початок: {0}. Час відновлення невідомий.";
+            s.EmergencyEtaBody = "Нове орієнтовне відновлення: {0}.";
+            s.EmergencyEndBody = "Електропостачання за вашою адресою відновлено (початок був: {0}).";
+            s.EmergencyEarlyEndBody = "Відключення зникло зі списку до {0}: світло, імовірно, вже є.";
             s.HoursMinutes = "{0} год {1} хв";
             s.MinutesOnly = "{0} хв";
             s.AlreadyRunning = "Програма вже працює";
@@ -353,10 +475,122 @@ namespace UABlackoutPreWarning.Core
             s.TooltipNow = "Power off until {0}";
             s.TooltipNone = "No blackouts scheduled";
             s.TooltipError = "Schedule unavailable";
+            s.HouseShort = "bldg";
+            s.NoAddress = "No address chosen";
+            s.AddAddressPrompt = "Add an address or a queue in Preferences";
+            s.NoQueueBadge = "No queue";
+            s.AddressTabs = "Addresses";
+            s.EmergencyNow = "Emergency outage";
+            s.EmergencyUntil = "expected until {0}";
+            s.EmergencyUnknownEnd = "restoration time unknown";
+            s.EmergencyLine = "Emergency outage {0}";
+            s.RepairLine = "Possible planned works {0}";
+            s.LegendEmergency = "emergency";
+            s.StripEmergencyTip = "emergency outage";
+            s.StripRepairTip = "possible planned works";
+            s.PowerOnChecked = "emergencies checked {0}";
+            s.PowerOnFailed = "emergencies: no data ({0})";
+            s.PowerOnUnresolved = "emergencies: address not found on the emergency outage site";
+            s.SectionAddresses = "Addresses";
+            s.QueueOnly = "Queue {0} only";
+            s.QueueLower = "queue {0}";
+            s.SwitchPlanned = "Planned";
+            s.SwitchEmergency = "Emergency";
+            s.EmergencyNeedsAddress = "Emergency outages need an address";
+            s.ButtonEdit = "Edit";
+            s.ButtonUp = "Move up";
+            s.ButtonDelete = "Delete";
+            s.AddAddressTitle = "Add an address";
+            s.AddAddressHint = "Up to 5 addresses or queues. The first one is the main one: the tray icon shows its state.";
+            s.ButtonAdd = "Add";
+            s.AddressTitleNew = "New address";
+            s.AddressTitleEdit = "Change address";
+            s.ModeAddress = "By address";
+            s.ModeQueue = "Queue only";
+            s.LabelRem = "District office (РЕМ)";
+            s.LabelSettlement = "Settlement";
+            s.LabelStreet = "Street";
+            s.LabelHouse = "Building";
+            s.SearchHint = "Search";
+            s.LabelVariant = "The site lists several queues for this building";
+            s.ConsumerHousehold = "households";
+            s.ConsumerBusiness = "non-household (businesses)";
+            s.LabelName = "Name (optional)";
+            s.NameHint = "For example, Home or Work";
+            s.LoadingList = "Loading…";
+            s.LoadFailed = "Could not load ({0})";
+            s.ButtonRetry = "Retry";
+            s.PickHouse = "Choose the building";
+            s.DuplicateAddress = "This address is already saved";
+            s.ButtonCancel = "Cancel";
+            s.ButtonDone = "Done";
+            s.EmergencyStartTitle = "Emergency outage";
+            s.EmergencyUpcomingTitle = "Emergency outage scheduled";
+            s.EmergencyEtaTitle = "Restoration time changed";
+            s.EmergencyEndTitle = "Emergency outage ended";
+            s.EmergencyCancelledTitle = "Emergency outage cancelled";
+            s.EmergencyStartBody = "Start: {0}. Estimated restoration: {1}.";
+            s.EmergencyStartNoEta = "Start: {0}. Restoration time unknown.";
+            s.EmergencyEtaBody = "New estimated restoration: {0}.";
+            s.EmergencyEndBody = "Power supply at your address has been restored (started: {0}).";
+            s.EmergencyEarlyEndBody = "The outage left the list before {0}: power is probably back.";
             s.HoursMinutes = "{0} h {1} min";
             s.MinutesOnly = "{0} min";
             s.AlreadyRunning = "The application is already running";
             return s;
+        }
+
+        /// <summary>"HH:mm", with " (dd.MM)" when <paramref name="t"/> is not on the day of <paramref name="now"/>.</summary>
+        public static string When(DateTime t, DateTime now)
+        {
+            var text = Time(t);
+            if (t.Date != now.Date) text += t.ToString(" (dd.MM)", CultureInfo.InvariantCulture);
+            return text;
+        }
+
+        /// <summary>"09:00–17:00", or "09:00–--:--" without an end.</summary>
+        public static string Range(DateTime start, DateTime? end)
+        {
+            if (!end.HasValue) return Time(start) + "–--:--";
+            var e = end.Value;
+            string endText;
+            if (e.TimeOfDay == TimeSpan.Zero && e.Date == start.Date.AddDays(1)) endText = "24:00";
+            else if (e.Date != start.Date) endText = e.ToString("HH:mm (dd.MM)", CultureInfo.InvariantCulture);
+            else endText = Time(e);
+            return Time(start) + "–" + endText;
+        }
+
+        /// <summary>The title and text of an emergency notification; <paramref name="prolong"/> uses the new-estimate text.</summary>
+        public string EmergencyToast(EmergencyEvent ev, bool prolong, DateTime now, out string text)
+        {
+            if (prolong || ev.Kind == EmergencyEventKind.EtaChanged)
+            {
+                text = string.Format(EmergencyEtaBody, ev.Eta.HasValue ? When(ev.Eta.Value, now) : "--:--");
+                return EmergencyEtaTitle;
+            }
+            if (ev.Kind == EmergencyEventKind.Start)
+            {
+                text = ev.Eta.HasValue
+                    ? string.Format(EmergencyStartBody, When(ev.Start, now), When(ev.Eta.Value, now))
+                    : string.Format(EmergencyStartNoEta, When(ev.Start, now));
+                return ev.Upcoming ? EmergencyUpcomingTitle : EmergencyStartTitle;
+            }
+            if (ev.EarlyEnd && ev.Eta.HasValue)
+            {
+                text = string.Format(EmergencyEarlyEndBody, When(ev.Eta.Value, now));
+                return EmergencyCancelledTitle;
+            }
+            text = string.Format(EmergencyEndBody, When(ev.Start, now));
+            return EmergencyEndTitle;
+        }
+
+        /// <summary>"Черга 5.2 · побутові споживачі" for the variant choice.</summary>
+        public string VariantText(HouseVariant v)
+        {
+            var parts = new System.Collections.Generic.List<string>();
+            parts.Add(v.Queue.Length > 0 ? string.Format(QueueBadge, v.Queue) : (v.StatusText ?? NoQueueBadge));
+            foreach (var c in v.Consumers) parts.Add(c == ConsumerType.Business ? ConsumerBusiness : ConsumerHousehold);
+            return string.Join(" · ", parts.ToArray());
         }
 
         // ---- formatting helpers -------------------------------------------------

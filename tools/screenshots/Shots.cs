@@ -88,6 +88,14 @@ namespace UABlackoutPreWarning
                     settings.BeginInvoke((MethodInvoker)delegate { ClickLink(settings, "lnkQueueHelp"); });
                 }));
                 steps.Add(Step(2, delegate { var help = Find<QueueHelpForm>(); Save(help, "queue-help" + suffix); help.Close(); }));
+                steps.Add(Step(1, delegate
+                {
+                    // The address picker is modal too; its lists come from the cache file or the site.
+                    var settings = Find<SettingsForm>();
+                    settings.BeginInvoke((MethodInvoker)delegate { settings.AddAddress(); });
+                }));
+                steps.Add(Step(4, delegate { Find<AddressForm>().PickForTest(18730, 199313, "23-А"); }));
+                steps.Add(Step(8, delegate { var picker = Find<AddressForm>(); Save(picker, "address-picker" + suffix); picker.Close(); }));
                 steps.Add(Step(1, delegate { CloseOthers(); app.ShowAbout(); }));
                 steps.Add(Step(3, delegate { Save(Find<AboutForm>(), "about-window" + suffix); }));
             }
@@ -203,6 +211,10 @@ namespace UABlackoutPreWarning
             foreach (Form f in Application.OpenForms) open.Add(f);
             foreach (var f in open)
             {
+                if (f is AddressForm) f.Close();
+            }
+            foreach (var f in open)
+            {
                 if (f is SettingsForm || f is AboutForm || f is QueueHelpForm) f.Close();
             }
         }
@@ -237,6 +249,7 @@ namespace UABlackoutPreWarning
         private static void Save(Form form, string name)
         {
             form.TopMost = true;
+            form.BringToFront();
             form.Activate();
             if (form is SettingsForm)
             {
@@ -254,9 +267,24 @@ namespace UABlackoutPreWarning
                 var r = FrameBounds(form);
                 using (var bmp = new Bitmap(r.Width, r.Height, PixelFormat.Format32bppArgb))
                 {
-                    using (var g = Graphics.FromImage(bmp))
+                    try
                     {
-                        g.CopyFromScreen(r.Location, Point.Empty, r.Size);
+                        using (var g = Graphics.FromImage(bmp))
+                        {
+                            g.CopyFromScreen(r.Location, Point.Empty, r.Size);
+                        }
+                    }
+                    catch (System.ComponentModel.Win32Exception)
+                    {
+                        // No visible desktop (a minimised or disconnected remote session): draw the window's client
+                        // area instead; the title bar is missing and native parts may look plain.
+                        using (var client = new Bitmap(form.ClientSize.Width, form.ClientSize.Height, PixelFormat.Format32bppArgb))
+                        {
+                            form.DrawToBitmap(client, new Rectangle(Point.Empty, form.ClientSize));
+                            client.Save(Path.Combine(outDir, name + ".png"), ImageFormat.Png);
+                        }
+                        Console.WriteLine("Saved {0} (drawn, no screen)", name);
+                        return;
                     }
                     var path = Path.Combine(outDir, name + ".png");
                     bmp.Save(path, ImageFormat.Png);

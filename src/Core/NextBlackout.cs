@@ -36,11 +36,39 @@ namespace UABlackoutPreWarning.Core
 
         public static NextBlackoutView Describe(Strings s, ParsedPage page, string queue, System.DateTime now)
         {
+            return Describe(s, page, queue, now, null);
+        }
+
+        /// <summary>
+        /// The same, aware of the address's emergencies: an emergency in progress (with no scheduled outage at the
+        /// same time) says "Аварійне відключення" with its estimated end.
+        /// </summary>
+        public static NextBlackoutView Describe(Strings s, ParsedPage page, string queue, System.DateTime now,
+            System.Collections.Generic.IList<EmergencyOutage> emergencies)
+        {
             var series = SeriesBuilder.Build(page.Days, queue);
             var current = SeriesBuilder.Current(series, now);
             var next = SeriesBuilder.Next(series, now);
             var v = new NextBlackoutView();
-            if (current != null)
+            EmergencyOutage emergency = null;
+            if (current == null && emergencies != null)
+            {
+                foreach (var e in emergencies)
+                {
+                    if (e.ActiveAt(now)) emergency = e;
+                }
+            }
+            if (emergency != null)
+            {
+                bool known = emergency.EstimatedEnd.HasValue && !emergency.Overdue;
+                v.Caption = s.EmergencyNow;
+                v.Range = Strings.Range(emergency.Start, known ? (System.DateTime?)emergency.EstimatedEnd.Value : null);
+                v.Countdown = known ? string.Format(s.EmergencyUntil, Strings.When(emergency.EstimatedEnd.Value, now)) : s.EmergencyUnknownEnd;
+                v.PowerOff = true;
+                v.Progress = known ? Share(emergency.Start, emergency.EstimatedEnd.Value, now) : -1;
+                v.ProgressIsOutage = true;
+            }
+            else if (current != null)
             {
                 v.Caption = s.PowerOffNow;
                 v.Range = Strings.Range(current);
@@ -70,6 +98,41 @@ namespace UABlackoutPreWarning.Core
                 v.CountdownIsNote = true;
             }
             return v;
+        }
+
+        /// <summary>
+        /// The day strip's lower half for <paramref name="day"/>: per half-hour 0 = nothing, 1 = emergency (also a
+        /// finished one of that day), 2 = possible planned works. Null when the day has neither.
+        /// </summary>
+        public static byte[] ExtraCells(System.DateTime day, System.Collections.Generic.IEnumerable<EmergencyOutage> emergencies,
+            System.Collections.Generic.IEnumerable<RepairWork> repairs)
+        {
+            byte[] cells = null;
+            var start = day.Date;
+            if (repairs != null)
+            {
+                foreach (var r in repairs) Mark(ref cells, start, r.Start, r.End, 2);
+            }
+            if (emergencies != null)
+            {
+                foreach (var e in emergencies) Mark(ref cells, start, e.Start, e.End, 1);
+            }
+            return cells;
+        }
+
+        private static void Mark(ref byte[] cells, System.DateTime day, System.DateTime from, System.DateTime to, byte value)
+        {
+            if (to <= from) to = from.AddMinutes(1);        // an outage seen at its start still shows its half-hour
+            for (int i = 0; i < Slots.PerDay; i++)
+            {
+                var cellStart = day.AddMinutes(i * Slots.Minutes);
+                var cellEnd = cellStart.AddMinutes(Slots.Minutes);
+                if (from < cellEnd && to > cellStart)
+                {
+                    if (cells == null) cells = new byte[Slots.PerDay];
+                    if (cells[i] == 0 || value == 1) cells[i] = value;
+                }
+            }
         }
 
         private static double Share(System.DateTime from, System.DateTime to, System.DateTime now)

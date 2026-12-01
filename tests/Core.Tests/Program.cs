@@ -15,7 +15,7 @@ using UABlackoutPreWarning.Core;
 
 namespace UABlackoutPreWarning.Tests
 {
-    internal static class Program
+    internal static partial class Program
     {
         private static int failed;
         private static int passed;
@@ -66,6 +66,7 @@ namespace UABlackoutPreWarning.Tests
             Run("Progress: from midnight when there was no outage before", ProgressFromMidnight);
             Run("Progress: none when nothing is ahead", ProgressUnknown);
             Run("Power state for the tray icon", PowerStateForIcon);
+            RunAddressTests();
 
             Console.WriteLine();
             Console.WriteLine("{0} passed, {1} failed", passed, failed);
@@ -304,12 +305,12 @@ namespace UABlackoutPreWarning.Tests
         {
             var p = new WarningPlanner();
             var day = new DateTime(2026, 10, 1);
-            for (int i = 0; i < 25; i++)
+            for (int i = 0; i < WarningPlanner.RememberCount + 5; i++)
             {
                 var start = day.AddHours(i);
                 p.Due(new[] { new BlackoutSeries(start, start.AddMinutes(30)) }, start.AddMinutes(-5), 10);
             }
-            Equal(WarningPlanner.RememberCount, p.Notified.Count, "capped at 20");
+            Equal(WarningPlanner.RememberCount, p.Notified.Count, "capped");
             var copy = new WarningPlanner();
             copy.Load(p.Serialize() + ";garbage;;");
             Equal(p.Serialize(), copy.Serialize(), "round trip");
