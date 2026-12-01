@@ -6,7 +6,7 @@
 
 ### [Завантажити останню версію (UABlackoutPreWarning.exe)](https://github.com/IgorZaharov/UABlackoutPreWarning/releases/latest/download/UABlackoutPreWarning.exe)
 
-[![VirusTotal](https://img.shields.io/badge/VirusTotal-%D0%BF%D0%B5%D1%80%D0%B5%D0%B2%D1%96%D1%80%D0%BA%D0%B0-lightgrey?style=for-the-badge&logo=virustotal&logoColor=white)](https://www.virustotal.com/) <!-- virustotal -->
+[![VirusTotal: 1/67 Detected](https://img.shields.io/badge/VirusTotal-1%2F67%20Detected-e36209?style=for-the-badge&logo=virustotal&logoColor=white)](https://www.virustotal.com/gui/file/11c0f211bdee583e0eb54ed409a54d0ae81d5a214afa315b1c8185f1d4b12a06) <!-- virustotal -->
 
 Як завантажити і запустити - у розділі [Завантаження і запуск](#завантаження-і-запуск).
 Значок **VirusTotal** веде до перевірки саме цього файлу антивірусами на virustotal.com (кожен випуск перевіряється автоматично).
