@@ -443,7 +443,7 @@ namespace UABlackoutPreWarning
         private Color Off = Color.FromArgb(0xC4, 0x2B, 0x1C);
         private Color On = Color.FromArgb(0xE3, 0xE3, 0xE3);
         private Color Unknown = Color.FromArgb(0xEC, 0xEC, 0xEC);
-        private Color Marker = SystemColors.ControlText;
+        private static readonly Color Needle = Color.FromArgb(0xFF, 0xE6, 0x00);
         private Color TickColour = SystemColors.GrayText;
 
         private bool[] slots;
@@ -532,7 +532,6 @@ namespace UABlackoutPreWarning
             On = t.StripOn;
             Unknown = t.StripUnknown;
             Emergency = t.StripEmergency;
-            Marker = t.Text;
             TickColour = t.Sub;
             ForeColor = t.Sub;
             Invalidate();
@@ -590,10 +589,11 @@ namespace UABlackoutPreWarning
                 double hours = now * 24;
                 int h = Math.Min(23, (int)Math.Floor(hours));
                 float x = HourLeft(h, hourWidth, hourGap) + (float)(hours - h) * hourWidth;
-                using (var pen = new Pen(Marker, Ui.S(2)))
-                {
-                    g.DrawLine(pen, x, 0, x, barTop + barHeight + Ui.S(3));
-                }
+                // Yellow with a 1 px black outline, on whole pixels and kept inside the strip at both ends of the day.
+                int needleWidth = Ui.S(2) + 2, needleHeight = (int)(barTop + barHeight) + Ui.S(3) + 1;
+                int left = Math.Max(0, Math.Min((int)width - needleWidth, (int)Math.Round(x - needleWidth / 2F)));
+                g.FillRectangle(Brushes.Black, left, 0, needleWidth, needleHeight);
+                using (var brush = new SolidBrush(Needle)) g.FillRectangle(brush, left + 1, 1, needleWidth - 2, needleHeight - 2);
             }
 
             // Tick and label every 2 hours, centred on the gap between hour blocks.
